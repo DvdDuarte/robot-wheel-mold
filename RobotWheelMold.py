@@ -40,6 +40,8 @@ SETTINGS_FILE = os.path.join(HERE, 'last_settings.json')
 RES_DIR = os.path.join(HERE, 'resources')
 
 BORE_TYPES = ['Redondo', 'Hexagonal', 'D (com plano)']
+POUR_SIZES = ['Manual (mm)', 'M3', 'M4', 'M5', 'M6']      # M3 = furo de Ø3 mm, …
+VENT_SIZES = ['Manual (mm)', 'M2', 'M2.5', 'M3']
 # Parafusos métricos (mm): furo passante médio ISO 273, passo, porca DIN 934 (entre faces, altura),
 # anilha DIN 125 (Ø exterior, espessura), cabeça DIN 912 (Ø, altura = d, sextavado interior 'sock')
 BOLTS = {
@@ -227,9 +229,13 @@ TABS = [
                'parafuso não sai por baixo. Precisa de uma base mais grossa (o resumo diz quanto).'),
         ]),
         ('Vazamento e respiros', True, [
-            _I('pourN', 'Furos de vazamento', 2, 1, 12),
-            _L('pourD', 'Ø do furo de vazamento', 5),
-            _I('ventN', 'Respiros', 4, 0, 24),
+            _I('pourN', 'N.º de furos de vazamento', 2, 1, 12),
+            _S('pourSize', 'Medida do vazamento', POUR_SIZES, POUR_SIZES[0],
+               'M3 = furo de Ø3 mm, M4 = Ø4 mm, … Útil para tapar o furo com um parafuso depois de vazar.'),
+            _L('pourD', 'Ø do furo de vazamento', 5,
+               'Tem de caber no silicone por baixo da tampa; se não couber, aparece um erro com o máximo.'),
+            _I('ventN', 'N.º de respiros', 4, 0, 24),
+            _S('ventSize', 'Medida dos respiros', VENT_SIZES, VENT_SIZES[0]),
             _L('ventD', 'Ø dos respiros', 1.5),
             _B('keyVents', 'Respiro por cima de cada rasgo', True,
                'Deixa sair o ar preso no fundo dos rasgos em fechadura.'),
@@ -378,7 +384,11 @@ def derived(p):
     d['webIn'] = d['hubR']
     d['webOut'] = d['Rr'] - p['rimT']
     d['lightR'] = (d['webIn'] + d['webOut']) / 2.0
-    d['pourR'] = d['Rr'] + d['teethH'] + (d['free'] / 2.0)
+    # Furos da tampa: na face de cima do pneu, entre a jante (e os dentes) e o bordo já chanfrado.
+    # As ranhuras do piso não contam: os furos ficam nos espaços entre elas (ver lid_holes).
+    d['topR'] = d['Re'] - p['edgeChamfer']
+    d['pourR'] = (d['Rr'] + d['teethH'] + d['topR']) / 2.0
+    d['ribsAtTop'] = d['tread'] and p['treadType'] in TREAD_AROUND
     d['keyReach'] = (p['keyDepth'] + p['keyBulb'] / 2.0) if p['keyN'] > 0 else 0.0
     d['sideOn'] = p['sideT'] > 0
     d['sideH'] = p['sideH'] if d['sideOn'] else 0.0
@@ -435,13 +445,60 @@ def bolt_bom(bp):
             % (bp['n'], bp['size'], bp['length'] or 0, bp['nuts'], bp['washers']))
 
 
+def _metric(size):
+    """'M4' -> 4.0; 'Manual (mm)' -> None."""
+    m = re.match(r'^M(\d+(?:\.\d+)?)$', size or '')
+    return float(m.group(1)) if m else None
+
+
 def pour_d(p, d):
-    """Ø efetivo do furo de vazamento (mm): o pedido, limitado ao espaço disponível."""
-    return min(p['pourD'], d['free'] - 0.4)
+    """Ø do furo de vazamento (mm): o escolhido à mão ou pela medida M. Nunca é limitado em silêncio:
+    se não couber, check() dá erro com o máximo."""
+    return _metric(p.get('pourSize')) or p['pourD']
 
 
 def vent_d(p, d):
-    return min(p['ventD'], d['free'] - 0.4)
+    return _metric(p.get('ventSize')) or p['ventD']
+
+
+def hole_max(d):
+    """Ø máximo de um furo da tampa: silicone na face de cima, da jante (e dentes) ao bordo do pneu,
+    com 0.2 mm de margem de cada lado."""
+    return d['topR'] - d['Rr'] - d['teethH'] - 0.4
+
+
+def lid_holes(p, d):
+    """Ângulos dos furos da tampa. Sem ranhuras na face de cima: repartidos à volta. Com ranhuras: cada furo
+    a meio de um espaço entre duas ranhuras. Devolve dict pour, vent (rad), gap (mm, no raio dos furos), slots."""
+    two = 2 * math.pi
+    out = {'pour': [], 'vent': [], 'gap': float('inf'), 'slots': 10 ** 6}
+    if not d['ribsAtTop']:
+        out['pour'] = [two * i / p['pourN'] for i in range(p['pourN'])]
+        out['vent'] = [two * (j + 0.5) / p['ventN'] for j in range(p['ventN'])]
+        return out
+    n, t, w = p['treadN'], math.radians(p['treadAngle']), p['width']
+    rc = ((d['Re'] - d['treadDp'] - 0.3) + (d['Rt'] + 0.6)) / 2.0     # raio a que as nervuras são construídas
+    top_off = 0.0                                                   # desvio (mm) da nervura na face de cima
+    if p['treadType'] == 'Diagonais':
+        top_off = (w / 2.0) * math.tan(t)
+    elif p['treadType'] == 'Em V (chevron)':
+        top_off = -(w / 2.0) * math.tan(t)
+    rib_w = p['treadW'] / math.cos(t) if p['treadType'] in TREAD_ANGLED else p['treadW']
+    out['gap'] = two * d['pourR'] / n - rib_w * (d['pourR'] / rc) - 0.2
+    out['slots'] = n
+
+    def gap_angle(k):
+        return top_off / rc + two * (k + 0.5) / n
+    used = []
+    for i in range(p['pourN']):
+        k = (i * n // p['pourN']) % n
+        used.append(k)
+        out['pour'].append(gap_angle(k))
+    free_k = [k for k in range(n) if k not in used]
+    for j in range(p['ventN']):
+        k = free_k[int((j + 0.5) * len(free_k) / p['ventN']) % len(free_k)] if free_k else int((j + 0.5) * n / p['ventN']) % n
+        out['vent'].append(gap_angle(k))
+    return out
 
 
 def profile_r(p, d, z):
@@ -716,12 +773,42 @@ def check(p):
                      '%.1f mm de espessura (tem %.1f). Aumenta a base no separador Molde '
                      'ou desliga "Porca embutida na base".'
                      % (bp['size'], bp['length'], math.ceil(bp['base_need'] * 2) / 2.0, p['baseT']))
-    # o furo de vazamento e os respiros encolhem sozinhos se não couberem (ver pour_d / vent_d)
     if d['free'] - 0.4 < 1.5:
         e.append('Fica muito pouco espaço para vazar o silicone nas bordas (%.1f mm): '
                  'reduz os dentes, o piso ou a redução nas bordas.' % max(0.0, d['free']))
-    if p['ventN'] > 0 and p['ventD'] <= 0:
-        e.append('Ø dos respiros tem de ser > 0 (ou põe 0 respiros).')
+    else:
+        hm = hole_max(d)
+        room = ('na face de cima do pneu há %.1f mm de silicone entre a jante (Ø%.1f) e o bordo do pneu (Ø%.1f)'
+                % (d['topR'] - d['Rr'] - d['teethH'], 2 * d['Rr'], 2 * d['topR']))
+        pd, vd = pour_d(p, d), vent_d(p, d)
+        if pd < 1.5:
+            e.append('O furo de vazamento tem de ter pelo menos 1.5 mm.')
+        elif pd > hm + 1e-6:
+            e.append('Furo de vazamento de Ø%.1f mm não cabe: %s. Mais largo, abria por cima da jante e o '
+                     'silicone espalhava-se pela face dela. Usa Ø ≤ %.1f mm%s, ou mais silicone (Ø da jante menor).'
+                     % (pd, room, math.floor(hm * 2) / 2.0, (' (ou M%d)' % int(hm)) if hm >= 3 else ''))
+        if p['ventN'] > 0:
+            if vd < 0.8:
+                e.append('Os respiros têm de ter pelo menos 0.8 mm.')
+            elif vd > hm + 1e-6:
+                e.append('Respiros de Ø%.1f mm não cabem: %s. Usa Ø ≤ %.1f mm.' % (vd, room, math.floor(hm * 2) / 2.0))
+        lh = lid_holes(p, d)
+        if d['ribsAtTop']:
+            # os furos ficam entre as ranhuras do piso: têm de caber no espaço entre duas ranhuras
+            if pd <= hm and pd > lh['gap']:
+                e.append('Furo de vazamento de Ø%.1f mm não cabe entre as ranhuras do piso (espaço de %.1f mm): '
+                         'usa Ø ≤ %.1f mm ou menos ranhuras.' % (pd, max(0.0, lh['gap']), math.floor(lh['gap'] * 2) / 2.0))
+            if p['ventN'] > 0 and vd <= hm and vd > lh['gap']:
+                e.append('Respiros de Ø%.1f mm não cabem entre as ranhuras do piso.' % vd)
+            if p['pourN'] + p['ventN'] > lh['slots']:
+                e.append('Há %d furos na tampa mas só %d espaços entre as ranhuras do piso: furos de vazamento '
+                         '+ respiros ≤ %d.' % (p['pourN'] + p['ventN'], lh['slots'], lh['slots']))
+        else:
+            circ = 2 * math.pi * d['pourR']
+            need = p['pourN'] * (pd * 2) + p['ventN'] * vd + (p['pourN'] + p['ventN']) * 1.0   # funil = 2 × Ø
+            if pd <= hm and need > circ:
+                e.append('Furos a mais na tampa: %d de vazamento (funil Ø%.1f) e %d respiros não cabem à volta '
+                         '(perímetro %.0f mm). Reduz o n.º de furos ou o Ø.' % (p['pourN'], pd * 2, p['ventN'], circ))
     return e
 
 
@@ -1108,16 +1195,14 @@ def build_bodies(p, preview=False):
     rp = c(d['pourR'])
     pr = c(pour_d(p, d)) / 2.0
     fdep = min(0.7 * lidT, pr * 1.5)
-    for i in range(p['pourN']):
-        a = 2.0 * math.pi * i / p['pourN']
+    lh = lid_holes(p, d)                          # ângulos: entre as ranhuras do piso, se as houver
+    for a in lh['pour']:
         x, y = rp * math.cos(a), rp * math.sin(a)
         lid_cuts.append(g.cyl(pr, W - 0.1, zL1 + 0.1, x, y))
         lid_cuts.append(g.cone(pr, zL1 - fdep, pr * 2.0, zL1 + EPS, x, y))      # funil
     vr = c(vent_d(p, d)) / 2.0 if p['ventD'] > 0 else c(0.75)
-    if p['ventN'] > 0:
-        for j in range(p['ventN']):
-            a = 2.0 * math.pi * (j + 0.5) / p['ventN']
-            lid_cuts.append(g.cyl(vr, W - 0.1, zL1 + 0.1, rp * math.cos(a), rp * math.sin(a)))
+    for a in lh['vent']:
+        lid_cuts.append(g.cyl(vr, W - 0.1, zL1 + 0.1, rp * math.cos(a), rp * math.sin(a)))
     if p['keyVents'] and p['keyN'] > 0:
         rb = Rr - c(p['keyDepth'])
         kvr = min(vr, c(p['keyBulb']) / 2.0 * 0.8)
@@ -1574,7 +1659,9 @@ def update_visibility():
         show(['treadAngle'], tt in TREAD_ANGLED)
         show(['crownDrop'], _inp['profile'].selectedItem.name == PROFILES[1])
         show(['boltN'], not _inp['boltAuto'].value)
-        show(['ventD'], _inp['ventN'].value > 0)
+        show(['pourD'], _inp['pourSize'].selectedItem.name == POUR_SIZES[0])
+        show(['ventSize'], _inp['ventN'].value > 0)
+        show(['ventD'], _inp['ventN'].value > 0 and _inp['ventSize'].selectedItem.name == VENT_SIZES[0])
         show(['keyVents'], _inp['keyN'].value > 0)
     except Exception:
         pass
@@ -1607,8 +1694,10 @@ def summary_html(p, errors):
     fixtxt = ', '.join(fix) if fix else '<span style="color:#e65100">nenhuma! o pneu pode rodar</span>'
     shape = (('arredondado (Ø%.0f no meio, Ø%.0f nas bordas)' % (2 * d['Rt'], 2 * d['Re']))
              if d['moto'] else 'plano')
-    pour_note = (('<p style="color:#e65100">Furo de vazamento reduzido para Ø%.1f mm (não cabe mais).</p>'
-                  % pour_d(p, d)) if pour_d(p, d) < p['pourD'] - 0.01 else '')
+    pour_note = ('<p>Furos na tampa: %d &times; Ø%g de vazamento%s &nbsp;<span style="color:#5a6875">(máx. Ø%.1f)</span></p>'
+                 % (p['pourN'], pour_d(p, d),
+                    (' · %d &times; Ø%g respiros' % (p['ventN'], vent_d(p, d))) if p['ventN'] > 0 else '',
+                    max(0.0, hole_max(d))))
     return ('<p style="color:#2e7d32"><b>&#10004; Tudo pronto &mdash; carrega em OK para gerar.</b></p>'
             '<p>Silicone: <b>%.1f mm</b> de espessura &nbsp;|&nbsp; volume ~<b>%.0f mL</b> (~%.0f g)</p>'
             '<p>Jante: <b>%s</b> em %s</p>'

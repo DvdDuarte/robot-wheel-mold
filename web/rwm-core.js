@@ -49,16 +49,50 @@ function GEOM(J) {
     d.free = d.Re - p.edgeChamfer - d.Rr - d.treadDp;
     d.Rm = d.Rt + p.wall;
     d.webOut = d.Rr - p.rimT; d.lightR = (d.hubR + d.webOut) / 2;
-    d.pourR = d.Rr + d.free / 2;
-    // furos da tampa: Ø escolhido à mão ou pela medida (M3 = Ø3 mm, …); nunca é limitado em silêncio
+    // Furos da tampa (vazamento e respiros). Ficam na face de cima do pneu, entre a jante (Rr) e o bordo
+    // do pneu já chanfrado (topR). As ranhuras do piso não contam: os furos são postos nos espaços entre elas.
+    d.topR = d.Re - p.edgeChamfer;
+    d.pourR = d.Rr + (d.topR - d.Rr) / 2;
     const metric = s => { const m = /^M(\d+(?:\.\d+)?)$/.exec(s || ''); return m ? parseFloat(m[1]) : null; };
-    d.pourD = metric(p.pourSize) || p.pourD;
+    d.pourD = metric(p.pourSize) || p.pourD;     // Ø escolhido à mão ou pela medida (M3 = Ø3 mm, …); nunca é limitado em silêncio
     d.ventD = metric(p.ventSize) || p.ventD;
-    d.holeMax = d.free - .4;                     // espaço de silicone por baixo da tampa, com 0.2 mm de margem de cada lado
+    d.holeMax = d.topR - d.Rr - .4;              // com 0.2 mm de margem de cada lado
+    d.ribsAtTop = d.tread && TREAD_AROUND.includes(p.treadType);
     d.keyReach = p.keyN > 0 ? p.keyDepth + p.keyBulb / 2 : 0;
     d.radDp = p.radN > 0 ? p.radDp : 0;
     d.reach = Math.max(d.keyReach, d.radDp);
     return d;
+  }
+
+  /**
+   * Posições (ângulos) dos furos da tampa. Sem ranhuras que cheguem à face de cima: vazamentos e respiros
+   * repartidos à volta. Com ranhuras: cada furo fica a meio de um espaço entre duas ranhuras.
+   * Devolve {pour: [...], vent: [...], gapMm (largura do espaço entre ranhuras, no raio dos furos), slots}.
+   */
+  function lidHoles(p, d) {
+    const two = 2 * Math.PI, out = {pour: [], vent: [], gapMm: Infinity, slots: Infinity};
+    if (!d.ribsAtTop) {
+      for (let i = 0; i < p.pourN; i++) out.pour.push(two * i / p.pourN);
+      for (let j = 0; j < p.ventN; j++) out.vent.push(two * (j + .5) / p.ventN);
+      return out;
+    }
+    const N = p.treadN, t = rad(p.treadAngle || 0), W = p.width;
+    const rc = ((d.Re - d.treadDp - .3) + (d.Rt + .6)) / 2;           // raio a que as faixas do piso são construídas
+    let topOff = 0;                                                  // desvio (mm) da ranhura na face de cima (z = W)
+    if (p.treadType === 'Diagonais') topOff = (W / 2) * Math.tan(t);
+    else if (p.treadType === 'Em V (chevron)') topOff = -(W / 2) * Math.tan(t);
+    const ribW = TREAD_ANGLED.includes(p.treadType) ? p.treadW / Math.cos(t) : p.treadW;
+    out.gapMm = two * d.pourR / N - ribW * (d.pourR / rc) - .2;
+    out.slots = N;
+    const gap = k => topOff / rc + two * (k + .5) / N;
+    const used = new Set();
+    for (let i = 0; i < p.pourN; i++) { const k = Math.floor(i * N / p.pourN) % N; used.add(k); out.pour.push(gap(k)); }
+    const freeK = [...Array(N).keys()].filter(k => !used.has(k));
+    for (let j = 0; j < p.ventN; j++) {
+      const k = freeK.length ? freeK[Math.floor((j + .5) * freeK.length / p.ventN) % freeK.length] : Math.floor((j + .5) * N / p.ventN) % N;
+      out.vent.push(gap(k));
+    }
+    return out;
   }
 
   function profileR(p, d, z) {
@@ -255,19 +289,38 @@ function GEOM(J) {
     if (d.free >= 1.9 - 1e-6) {
       const pdF = p.pourSize && p.pourSize !== 'Manual (mm)' ? ['pourSize'] : ['pourD', 'pourSize'];
       const vdF = p.ventSize && p.ventSize !== 'Manual (mm)' ? ['ventSize'] : ['ventD', 'ventSize'];
-      const roomTxt = `o silicone por baixo da tampa tem ${f1(d.free)} mm de largura (do Ø${f1(2 * d.Rr)} da jante ao Ø${f1(2 * (d.Re - p.edgeChamfer))} do pneu)`;
+      const roomTxt = `na face de cima do pneu há ${f1(d.topR - d.Rr)} mm de silicone entre a jante (Ø${f1(2 * d.Rr)}) e o bordo do pneu (Ø${f1(2 * d.topR)})`;
+      // o que é preciso mudar para caber um furo de Ø x
+      const fitHint = x => {
+        const lack = x + .4 - (d.topR - d.Rr), o = [`Ø ≤ ${f1(down(d.holeMax))} mm${d.holeMax >= 3 ? ` (medida M${Math.floor(d.holeMax)})` : ''}`];
+        if (d.moto && p.crownDrop - lack >= 0) o.push(`redução nas bordas ≤ ${f1(down(p.crownDrop - lack))} mm`);
+        if (p.edgeChamfer - lack >= 0) o.push(`chanfro ≤ ${f1(down(p.edgeChamfer - lack))} mm`);
+        o.push(`Ø da jante ≤ ${f1(down(p.rimD - 2 * lack))} mm`);
+        return 'Basta uma destas: ' + o.join(' · ') + '.';
+      };
+      const sizeFields = ['rimD', 'edgeChamfer'].concat(d.moto ? ['crownDrop'] : []);
       if (!(d.pourD >= 1.5)) E('O furo de vazamento tem de ter pelo menos 1.5 mm.', pdF);
       else if (d.pourD > d.holeMax + 1e-6) E(`Furo de vazamento de Ø${f1(d.pourD)} mm não cabe: ${roomTxt}. Mais largo, abria por cima da jante e o silicone espalhava-se pela face dela.`,
-        pdF.concat(['rimD', 'tireD']), `Ø do vazamento ≤ ${f1(down(d.holeMax))} mm${d.holeMax >= 3 ? ` (ou medida M${Math.floor(d.holeMax)})` : ''}, ou mais silicone (Ø da jante menor).`);
+        pdF.concat(sizeFields), fitHint(d.pourD));
       if (p.ventN > 0) {
         if (!(d.ventD >= .8)) E('Os respiros têm de ter pelo menos 0.8 mm.', vdF);
-        else if (d.ventD > d.holeMax + 1e-6) E(`Respiros de Ø${f1(d.ventD)} mm não cabem: ${roomTxt}.`, vdF, `Ø dos respiros ≤ ${f1(down(d.holeMax))} mm.`);
+        else if (d.ventD > d.holeMax + 1e-6) E(`Respiros de Ø${f1(d.ventD)} mm não cabem: ${roomTxt}.`, vdF.concat(sizeFields), fitHint(d.ventD));
       }
-      // furos à mesma distância do eixo: não se podem tocar (vazamentos e respiros alternados)
-      const circ = 2 * Math.PI * d.pourR, total = p.pourN + p.ventN;
-      const need = p.pourN * (d.pourD * 2) + p.ventN * d.ventD + total * 1.0;      // o funil do vazamento tem o dobro do Ø
-      if (d.pourD <= d.holeMax && need > circ) E(`Furos a mais na tampa: ${p.pourN} de vazamento (funil Ø${f1(d.pourD * 2)}) e ${p.ventN} respiros não cabem à volta (perímetro ${f1(circ)} mm).`,
-        ['pourN', 'ventN', 'pourD', 'pourSize'], `Reduz o n.º de furos ou o Ø. Por exemplo, ${Math.max(1, Math.floor((circ - p.ventN * (d.ventD + 1)) / (d.pourD * 2 + 1)))} de vazamento.`);
+      const lh = lidHoles(p, d);
+      if (d.ribsAtTop) {
+        // os furos ficam entre as ranhuras do piso: têm de caber no espaço entre duas ranhuras
+        if (d.pourD <= d.holeMax && d.pourD > lh.gapMm) E(`Furo de vazamento de Ø${f1(d.pourD)} mm não cabe entre as ranhuras do piso (espaço de ${f1(Math.max(0, lh.gapMm))} mm).`,
+          pdF.concat(['treadN', 'treadW']), `Ø ≤ ${f1(down(lh.gapMm))} mm, ou menos ranhuras (n.º ≤ ${Math.max(1, Math.floor(2 * Math.PI * d.pourR / (d.pourD + p.treadW + .4)))}).`);
+        if (p.ventN > 0 && d.ventD <= d.holeMax && d.ventD > lh.gapMm) E(`Respiros de Ø${f1(d.ventD)} mm não cabem entre as ranhuras do piso.`, vdF.concat(['treadN']), `Ø dos respiros ≤ ${f1(down(lh.gapMm))} mm.`);
+        if (p.pourN + p.ventN > lh.slots) E(`Há ${p.pourN + p.ventN} furos na tampa mas só ${lh.slots} espaços entre as ranhuras do piso.`,
+          ['pourN', 'ventN', 'treadN'], `Furos de vazamento + respiros ≤ ${lh.slots}.`);
+      } else {
+        // furos à mesma distância do eixo: não se podem tocar (vazamentos e respiros alternados)
+        const circ = 2 * Math.PI * d.pourR, total = p.pourN + p.ventN;
+        const need = p.pourN * (d.pourD * 2) + p.ventN * d.ventD + total * 1.0;      // o funil do vazamento tem o dobro do Ø
+        if (d.pourD <= d.holeMax && need > circ) E(`Furos a mais na tampa: ${p.pourN} de vazamento (funil Ø${f1(d.pourD * 2)}) e ${p.ventN} respiros não cabem à volta (perímetro ${f1(circ)} mm).`,
+          ['pourN', 'ventN', 'pourD', 'pourSize'], `Reduz o n.º de furos ou o Ø. Por exemplo, ${Math.max(1, Math.floor((circ - p.ventN * (d.ventD + 1)) / (d.pourD * 2 + 1)))} de vazamento.`);
+      }
     }
     return e;
   }
@@ -430,9 +483,10 @@ function GEOM(J) {
     const lc = [];
     for (const [x, y] of bolts) lc.push(cyl(boltR, W + lip - .1, zL1 + .1, x, y));
     const pd = d.pourD, pr2 = pd / 2, fdep = Math.min(.7 * p.lidT, pr2 * 1.5), rp = d.pourR;
-    for (let i = 0; i < p.pourN; i++) { const a = 2 * Math.PI * i / p.pourN, x = rp * Math.cos(a), y = rp * Math.sin(a); lc.push(cyl(pr2, W - .1, zL1 + .1, x, y)); lc.push(cone(pr2, zL1 - fdep, pr2 * 2, zL1 + .01, x, y)); }
+    const lh = lidHoles(p, d);                      // ângulos: entre as ranhuras do piso, se as houver
+    for (const a of lh.pour) { const x = rp * Math.cos(a), y = rp * Math.sin(a); lc.push(cyl(pr2, W - .1, zL1 + .1, x, y)); lc.push(cone(pr2, zL1 - fdep, pr2 * 2, zL1 + .01, x, y)); }
     const vr = d.ventD / 2;
-    if (p.ventN > 0) for (let j = 0; j < p.ventN; j++) { const a = 2 * Math.PI * (j + .5) / p.ventN; lc.push(cyl(vr, W - .1, zL1 + .1, rp * Math.cos(a), rp * Math.sin(a))); }
+    for (const a of lh.vent) lc.push(cyl(vr, W - .1, zL1 + .1, rp * Math.cos(a), rp * Math.sin(a)));
     if (p.keyVents && p.keyN > 0) { const rb = Rr - p.keyDepth, kv = Math.min(vr, p.keyBulb / 2 * .8); for (let i = 0; i < p.keyN; i++) { const a = keyAngle(p, i); lc.push(cyl(kv, W - .1, zL1 + .1, rb * Math.cos(a), rb * Math.sin(a))); } }
     if (lc.length) lid = bo.subtract(lid, U(lc));
 
@@ -469,7 +523,7 @@ function GEOM(J) {
     return pos;
   }
 
-  return {BORE, SPOKES, TREAD_AROUND, TREAD_CIRC, TREAD_ANGLED, BOLTS, SET, derived, boltPlan, check, checkDetailed, build, toTriangles, staggerDelta, profileR};
+  return {BORE, SPOKES, TREAD_AROUND, TREAD_CIRC, TREAD_ANGLED, BOLTS, SET, derived, boltPlan, check, checkDetailed, build, toTriangles, staggerDelta, profileR, lidHoles};
 }
 
 /* =====================================================================================

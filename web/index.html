@@ -751,12 +751,27 @@ function deriveFromWizard(w) {
     if (!bp.length || p.baseT >= bp.baseNeed) break;
     p.baseT = up05(bp.baseNeed);
   }
-  // furos da tampa: 'auto' = o maior Ø que cabe no silicone (até 5 mm); ou a medida escolhida (M3, M4, …)
-  const holeMax = CALC.derived(p).holeMax;
+  // furos da tampa. 'auto' = o maior Ø que cabe (procura pelo menos 4 mm, até 5); M3/M4/… = essa medida.
+  // Se o furo pedido não couber, o assistente abre espaço: menos perfil de mota, menos chanfro, menos ranhuras.
   p.pourN = w.pourN || 2; p.ventN = w.ventN != null ? w.ventN : 4; p.keyVents = true;
-  if (!w.pourSize || w.pourSize === 'auto') { p.pourSize = 'Manual (mm)'; p.pourD = Math.max(1.5, Math.min(5, Math.floor(holeMax * 2) / 2)); }
-  else { p.pourSize = w.pourSize; p.pourD = 5; }
-  p.ventSize = 'Manual (mm)'; p.ventD = Math.max(.8, Math.min(1.5, Math.floor(holeMax * 10) / 10));
+  const maxAch = p.tireD / 2 - .3 - Rr - .4;                       // maior furo possível nesta roda
+  let metricWanted = /^M(\d+(?:\.\d+)?)$/.exec(w.pourSize || '');
+  if (metricWanted && parseFloat(metricWanted[1]) > maxAch + 1e-6) metricWanted = null;   // medida que já não cabe → automático
+  const want = metricWanted ? parseFloat(metricWanted[1]) : Math.min(4, Math.max(1.5, maxAch));
+  for (let i = 0; i < 30 && CALC.derived(p).holeMax < want - 1e-6; i++) {
+    if (p.profile === 'Arredondado (mota)' && p.crownDrop > 0) p.crownDrop = Math.max(0, r1(p.crownDrop - .5));
+    else if (p.edgeChamfer > .3) p.edgeChamfer = r1(Math.max(.3, p.edgeChamfer - .1));
+    else break;
+  }
+  if (p.profile === 'Arredondado (mota)' && p.crownDrop <= 0) p.profile = 'Plano';
+  let d = CALC.derived(p);
+  // com ranhuras no piso os furos ficam entre elas: menos ranhuras se o espaço não chegar
+  if (d.ribsAtTop) for (let i = 0; i < 40 && p.treadN > 4 && CALC.lidHoles(p, d).gapMm < Math.min(want, d.holeMax) + .2; i++) { p.treadN--; d = CALC.derived(p); }
+  const lh = CALC.lidHoles(p, d), room = Math.min(d.holeMax, lh.gapMm);
+  if (metricWanted) { p.pourSize = w.pourSize; p.pourD = want; }
+  else { p.pourSize = 'Manual (mm)'; p.pourD = Math.max(1.5, Math.min(5, Math.floor(room * 2) / 2)); }
+  if (p.pourN + p.ventN > lh.slots) p.ventN = Math.max(0, lh.slots - p.pourN);
+  p.ventSize = 'Manual (mm)'; p.ventD = Math.max(.8, Math.min(1.5, Math.floor(room * 10) / 10));
   return p;
 }
 
@@ -862,7 +877,12 @@ const STEPS = [
     <label class="wfield"><span>Material do molde</span><select data-key="moldMat">${X.PRINT_MATS.map(m => `<option${m === W.moldMat ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
     <h3>Furos de vazamento na tampa</h3>
     ${num('pourN', 'N.º de furos de vazamento', 1, '', 1)}
-    <label class="wfield"><span>Tamanho do furo</span><select data-key="pourSize">${[['auto', 'Automático (o maior que cabe)'], ['M3', 'M3 (Ø3)'], ['M4', 'M4 (Ø4)'], ['M5', 'M5 (Ø5)'], ['M6', 'M6 (Ø6)']].map(([v, t]) => `<option value="${v}"${v === W.pourSize ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="wfield"><span>Tamanho do furo</span><select data-key="pourSize">${(() => {
+      // o maior furo possível nesta roda (pneu plano e chanfro mínimo): as medidas maiores não se podem escolher
+      const pp = deriveFromWizard(W), maxAch = pp.tireD / 2 - .3 - pp.rimD / 2 - .4;
+      return [['auto', 'Automático (o maior que cabe)', 0], ['M3', 'M3 (Ø3)', 3], ['M4', 'M4 (Ø4)', 4], ['M5', 'M5 (Ø5)', 5], ['M6', 'M6 (Ø6)', 6]]
+        .map(([v, t, dmm]) => { const no = dmm > 0 && dmm > maxAch + 1e-6; return `<option value="${v}"${v === W.pourSize && !no ? ' selected' : ''}${no ? ' disabled' : ''}>${t}${no ? ' (não cabe nesta roda)' : ''}</option>`; }).join('');
+    })()}</select></label>
     ${num('ventN', 'N.º de respiros', 1, '', 0)}
     <div class="calc" id="wCalcHoles"></div>
     <details class="tip"><summary>Para que servem</summary><p>Vazas o silicone devagar por um furo de vazamento (tem um funil por cima) até ele sair pelos outros furos e pelos respiros: é sinal de que o molde encheu sem ar preso. Escolher uma medida (M3, M4…) dá jeito se quiseres tapar o furo com um parafuso depois de vazar.</p></details>
@@ -886,6 +906,7 @@ function setMode(m) {
 function applyWizard() {
   P = deriveFromWizard(W);
   writeForm(); $('preset').value = ''; save(); saveW(); scheduleBuild();
+  updateWizardInfo();                     // as linhas de informação do passo refletem já os valores novos
 }
 function renderWizard() {
   const s = STEPS[W.step];
