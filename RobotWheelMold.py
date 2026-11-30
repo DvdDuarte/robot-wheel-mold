@@ -240,6 +240,9 @@ TABS = [
             _B('makeTire', 'Criar corpo do pneu (silicone)', True),
             _B('makeHardware', 'Criar parafusos, porcas e anilhas', True,
                'Modela a fixação do molde já montada (não entra na exportação STL).'),
+            _B('makeHubTest', 'Criar peça de teste de encaixe do cubo', True,
+               'Só o cubo da jante (furo do eixo e parafuso de aperto), ao lado da roda. Imprime-se em '
+               'minutos para testar o encaixe no eixo do motor antes de fazer a jante. Entra na exportação STL.'),
             _B('explode', 'Vista explodida', False),
             _B('preview', 'Pré-visualizar ao alterar', True,
                'Mostra a roda e o molde enquanto mudas valores (versão leve, sem parafusos). '
@@ -974,6 +977,18 @@ def build_bodies(p, preview=False):
     cuts.append(g.prism(kind, boreS, flatD, zlo - 0.1, zhi + 0.1, grow=boreClr))
     g.cut_all(rim, cuts)
 
+    # ------------------------------------------------------------- peça de teste de encaixe do cubo
+    # Só o cubo (furo do eixo, parafuso de aperto e, na flange, os furos de fixação), ao lado da roda.
+    hub_test = None
+    if p['makeHubTest']:
+        rT = hubR
+        if p['hubBoltN'] > 0:
+            rT = max(rT, c(p['hubBoltC'] / 2.0 + p['hubBoltD'] / 2.0 + 2.0))
+        rT = min(rT, Rr - rimT - c(0.3))
+        hub_test = g.copy(rim)
+        g.inter(hub_test, g.cyl(rT, zlo - 0.1, zhi + 0.1))
+        g.move(hub_test, Rm + rT + c(15.0), 0, 0)
+
     # ------------------------------------------------------------- forma exterior do pneu
     Re = c(d['Re'])
     _shapes = {}
@@ -1175,6 +1190,8 @@ def build_bodies(p, preview=False):
 
     # (nome do componente, corpos, tipo: False = peça | True = molde (transparente) | 'steel', exportar STL?)
     groups = [('Jante', [(rim, 'Jante')], False, True)]
+    if hub_test is not None:
+        groups.append(('Teste de encaixe (cubo)', [(hub_test, 'Teste de encaixe')], False, True))
     if p['makeTire']:
         groups.append(('Pneu (silicone)', [(tire, 'Pneu')], False, False))
     groups += [
@@ -1314,6 +1331,8 @@ def mass_report(p, created):
     """Massas (g) por tipo de peça, calculadas pelo Fusion com os materiais atribuídos."""
     tot = {'Jante': 0.0, 'Pneu': 0.0, 'Molde': 0.0, 'Fixação': 0.0}
     for comp, names, _export, grp in created:
+        if grp.startswith('Teste'):
+            continue                                   # a peça de teste não conta para a massa da roda
         key = ('Pneu' if grp.startswith('Pneu') else 'Molde' if grp.startswith('Molde')
                else 'Fixação' if grp.startswith('Fixação') else 'Jante')
         for n in names:

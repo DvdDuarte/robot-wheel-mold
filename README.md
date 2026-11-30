@@ -35,6 +35,31 @@ Também podes abrir `web/index.html` num navegador moderno. Precisa de internet 
 Os parâmetros usam as mesmas chaves do add-in. O botão **Parâmetros para o add-in (.json)** gera um
 `last_settings.json` que podes pôr na pasta do add-in para o Fusion abrir com os mesmos valores.
 
+## Integrar noutro site (ex.: site da liga)
+
+Tudo corre no navegador de quem visita: não há servidor, contas nem limites. Documentação com exemplos ao vivo:
+**https://dvdduarte.github.io/robot-wheel-mold/web/integracao.html**
+
+**1. Componente**: duas linhas de HTML.
+
+```html
+<script src="https://dvdduarte.github.io/robot-wheel-mold/web/embed.js"></script>
+<robot-wheel-mold preset="beetle" ui="full" height="720"></robot-wheel-mold>
+```
+
+Qualquer parâmetro vai como atributo (`tire-d="70"`, `bore-type="Hexagonal"`) ou em `params='{"tireD":70}'`.
+O componente tem os métodos `setParams()`, `getState()`, `setView()` e `download('zip' | 'hubTest' | 'json')`, e emite os eventos `rwm-change`, `rwm-built` e `rwm-exported`.
+
+**2. iframe**: `web/index.html?preset=beetle&tireD=64&ui=compact`. Aceita as mensagens `postMessage` `setParams`, `getState`, `setView` e `download`.
+
+**3. Biblioteca JS** (`web/rwm-core.js`): `RobotWheelMold.validate(p)`, `summary(p)`, `build(p)`, `exportZip(p)`, `exportHubTest(p)` e `schema()`.
+
+## Teste de encaixe do cubo
+
+Antes de imprimir ou maquinar a jante, imprime só o cubo, com o furo do eixo e o parafuso de aperto, e experimenta-o no motor.
+Na versão web é o botão **STL de teste do cubo**; no add-in é a peça **Teste de encaixe (cubo)**, que entra na exportação STL.
+Se ficar apertado, aumenta a **Folga no furo**.
+
 ## Materiais recomendados
 
 - **Molde:** PLA (3 perímetros, 20% de enchimento). Usa desmoldante no molde, nunca na jante.

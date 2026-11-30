@@ -625,7 +625,7 @@ function zip(files) {
   return new Blob([...chunks, ...central, new Uint8Array(e.buffer)], {type: 'application/zip'});
 }
 function addinJson(params) { return JSON.stringify(normalize(params), null, 2); }
-function readme(p, s) {
+function readme(p, s, withHub) {
   return [
     `Roda Ø${p.tireD} × ${p.width} mm, jante Ø${p.rimD} (${p.rimStyle}, ${p.rimMat})`, '',
     'Ficheiros (mm, eixo Z = eixo da roda):',
@@ -634,6 +634,7 @@ function readme(p, s) {
     p.split ? '  Molde_Anel_A/B.stl   - as duas metades do anel' : '  Molde_Anel.stl       - anel',
     '  Molde_Tampa.stl      - tampa com funis de vazamento e respiros (imprime virada ao contrário)',
     '  Pneu_referencia.stl  - forma do silicone (não é para imprimir)',
+    ...(withHub ? ['  Teste_encaixe_cubo.stl - só o cubo com o furo do eixo: imprime primeiro e experimenta no motor'] : []),
     '  parametros_addin.json - copia para AddIns/RobotWheelMold/last_settings.json para abrir o add-in com estes valores', '',
     `Silicone: ${s.siliconeVolumeMl} mL (~${Math.round(s.siliconeMassG)} g). Prepara ~${Math.round(s.siliconePrepareMl)} mL.`,
     s.bolts ? `Parafusos: ${s.bolts.count} x ${s.bolts.size} x ${s.bolts.lengthMm} mm (DIN 912) + ${s.bolts.nuts} porcas + ${s.bolts.washers} anilhas.` : 'Sem parafusos de fecho.',
@@ -645,8 +646,10 @@ function readme(p, s) {
 const STL_NAMES = {rim: 'Jante', base: 'Molde_Base', ringA: 'Molde_Anel_A', ringB: 'Molde_Anel_B', lid: 'Molde_Tampa', tire: 'Pneu_referencia'};
 /** STL de uma peça (Uint8Array). */
 function toSTL(part) { return stlBinary(STL_NAMES[part.key] || part.key, part.pos); }
-/** Gera em alta qualidade e devolve {blob, filename, summary, params} com o .zip de todas as peças. */
-function exportZip(params) {
+/** Gera em alta qualidade e devolve {blob, filename, summary, params} com o .zip de todas as peças,
+ *  incluindo a peça de teste de encaixe do cubo (opts.hubTest = false para a deixar de fora). */
+function exportZip(params, opts) {
+  const withHub = !(opts && opts.hubTest === false);
   return build(params, {quality: 'high'}).then(res => {
     const p = res.params, files = [];
     for (const x of res.parts) {
@@ -654,9 +657,13 @@ function exportZip(params) {
       const nm = x.key === 'ringA' && !p.split ? 'Molde_Anel' : STL_NAMES[x.key];
       files.push({name: nm + '.stl', data: stlBinary(nm, x.pos)});
     }
-    files.push({name: 'parametros_addin.json', data: addinJson(p)});
-    files.push({name: 'LEIA-ME.txt', data: readme(p, res.summary)});
-    return {blob: zip(files), filename: `roda-molde-${p.tireD}x${p.width}.zip`, summary: res.summary, params: p};
+    const finish = () => {
+      files.push({name: 'parametros_addin.json', data: addinJson(p)});
+      files.push({name: 'LEIA-ME.txt', data: readme(p, res.summary, withHub)});
+      return {blob: zip(files), filename: `roda-molde-${p.tireD}x${p.width}.zip`, summary: res.summary, params: p};
+    };
+    if (!withHub) return finish();
+    return exportHubTest(p).then(h => { files.push({name: 'Teste_encaixe_cubo.stl', data: h.data}); return finish(); });
   });
 }
 
