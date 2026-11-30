@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roda + Molde · Integração</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: documentação técnica — coluna de leitura com blocos de código e demos ao vivo */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --ink: #17212b; --muted: #5d6b78; --line: #d6dde4; --accent: #d9622b;
+  --code: #f4f6f8; --code-ink: #1d2a36; --ok: #2e7d32;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #11161c; --panel: #19212a; --ink: #e5eaef; --muted: #98a6b3; --line: #2b3540; --accent: #f08a4f; --code: #0f151b; --code-ink: #d7e0e8; --ok: #6cc070; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #11161c; --panel: #19212a; --ink: #e5eaef; --muted: #98a6b3; --line: #2b3540; --accent: #f08a4f; --code: #0f151b; --code-ink: #d7e0e8; --ok: #6cc070; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 980px; margin: 0 auto; padding-block: 36px 80px; display: flex; flex-direction: column; gap: 22px; }
+h1 { font: 700 clamp(28px, 4vw, 40px)/1.1 var(--f-display); margin: 0 0 10px; text-wrap: balance; }
+h2 { font: 700 22px var(--f-display); margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; }
+h2 .n { font: 500 13px var(--f-mono); color: var(--accent); }
+h3 { font: 600 16px var(--f-display); margin: 18px 0 6px; }
+p { margin: 0 0 10px; max-width: 72ch; }
+.lead { color: var(--muted); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px clamp(16px, 3vw, 28px); min-width: 0; }
+pre { background: var(--code); color: var(--code-ink); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 var(--f-mono); margin: 8px 0 12px; }
+code { font: .9em var(--f-mono); background: var(--code); padding: 1px 5px; border-radius: 4px; }
+pre code { background: none; padding: 0; }
+.pill { display: inline-block; font: 600 11px var(--f-display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.opt { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.opt b { font-family: var(--f-display); display: block; margin-bottom: 4px; }
+.opt span { color: var(--muted); font-size: 14px; }
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 11.5px var(--f-display); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+td code { white-space: nowrap; }
+.demo { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; margin-top: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+button { font: 600 13px var(--f-body); border-radius: 8px; padding: 8px 12px; cursor: pointer; border: 1px solid var(--line); background: var(--code); color: var(--ink); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.out { font: 12.5px/1.5 var(--f-mono); white-space: pre-wrap; background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-height: 320px; overflow: auto; margin: 0; }
+a { color: var(--accent); }
+.muted { color: var(--muted); font-size: 13.5px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Roda + Molde no site da liga</h1>
+    <p class="lead">Como pôr o gerador de rodas com pneu em silicone noutro site. Tudo corre no navegador de quem visita: o GitHub Pages só serve os ficheiros, por isso não há servidor, contas, chaves nem limites de utilização. Escolhe a forma que der menos trabalho.</p>
+    <div class="grid">
+      <div class="opt"><b>1 · Componente</b><span>Duas linhas de HTML e a ferramenta completa aparece na página.</span></div>
+      <div class="opt"><b>2 · iframe + mensagens</b><span>Para sites que não podem carregar scripts externos, ou que querem controlar a ferramenta.</span></div>
+      <div class="opt"><b>3 · Biblioteca JS</b><span>Só as contas, a geometria e os STL; a interface é do site da liga.</span></div>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="n">1</span>Componente <code>&lt;robot-wheel-mold&gt;</code><span class="pill">mais simples</span></h2>
+    <p>Cola isto em qualquer página (WordPress, Wix com "HTML personalizado", site estático, …):</p>
+<pre><code>&lt;script src="https://dvdduarte.github.io/robot-wheel-mold/web/embed.js"&gt;&lt;/script&gt;
+
+&lt;robot-wheel-mold preset="beetle" ui="full" height="720"&gt;&lt;/robot-wheel-mold&gt;</code></pre>
+    <p>Qualquer parâmetro pode ir como atributo, em minúsculas separadas por hífen (<code>tireD</code> → <code>tire-d</code>), ou tudo junto em <code>params</code>:</p>
+<pre><code>&lt;robot-wheel-mold preset="antweight" bore-type="Hexagonal" bore-s="5" tread-type="Blocos" ui="compact"&gt;&lt;/robot-wheel-mold&gt;
+&lt;robot-wheel-mold params='{"tireD": 76, "width": 25, "rimStyle": "Raios inclinados"}'&gt;&lt;/robot-wheel-mold&gt;</code></pre>
+    <p><code>ui</code> escolhe o que aparece: <code>full</code> (tudo), <code>compact</code> (parâmetros + 3D) ou <code>viewer</code> (só o 3D, para mostrar uma roda fixa).</p>
+
+    <h3>Controlar a partir do site</h3>
+<pre><code>const roda = document.querySelector('robot-wheel-mold');
+roda.setParams({tireD: 70, treadType: 'Em V (chevron)'});      // muda só estes valores
+roda.setView({explode: true, cut: false});                   // vista explodida
+const {summary} = await roda.getState();                     // resumo e lista de material
+roda.download('hubTest');                                    // 'zip' | 'hubTest' | 'json'
+roda.addEventListener('rwm-change', e =&gt; console.log(e.detail.summary));</code></pre>
+
+    <h3>Demonstração ao vivo</h3>
+    <div class="row">
+      <button type="button" id="dBeetle">Beetle</button>
+      <button type="button" id="dAnt">Antweight</button>
+      <button type="button" id="dMoto">Mota + piso em V</button>
+      <button type="button" id="dExplode">Explodir / juntar</button>
+      <button type="button" id="dState">Ler o resumo</button>
+    </div>
+    <div class="demo"><robot-wheel-mold id="demo" preset="beetle" ui="compact" height="560"></robot-wheel-mold></div>
+    <pre class="out" id="dOut">Os eventos rwm-change aparecem aqui.</pre>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>iframe e API de mensagens</h2>
+    <p>Para sites que só aceitam um <code>&lt;iframe&gt;</code>. Os parâmetros vão no endereço:</p>
+<pre><code>&lt;iframe src="https://dvdduarte.github.io/robot-wheel-mold/web/index.html?preset=beetle&amp;tireD=64&amp;ui=compact"
+        style="width:100%;height:720px;border:0" title="Roda + Molde"&gt;&lt;/iframe&gt;</code></pre>
+    <p>Outras opções no endereço: <code>explode=1</code>, <code>cut=1</code>, <code>show_mold=0</code>, <code>show_hw=0</code>, <code>show_tire=0</code>, <code>show_rim=0</code>.</p>
+    <p>Para controlar a ferramenta, o site envia mensagens ao iframe e recebe eventos. Todos os eventos trazem <code>params</code>, <code>errors</code> e <code>summary</code>:</p>
+<pre><code>const app = document.querySelector('iframe').contentWindow;
+const ORIGEM = 'https://dvdduarte.github.io';
+
+app.postMessage({rwm: 'setParams', params: {tireD: 70}}, ORIGEM);        // replace: true parte dos valores por defeito
+app.postMessage({rwm: 'setView', view: {cut: true}}, ORIGEM);
+app.postMessage({rwm: 'getState', id: 1}, ORIGEM);                     // responde {rwm: 'state', id: 1, …}
+app.postMessage({rwm: 'download', what: 'zip'}, ORIGEM);
+
+window.addEventListener('message', e =&gt; {
+  if (e.origin !== ORIGEM || !e.data.rwm) return;
+  // e.data.rwm: 'ready' | 'change' | 'built' | 'error' | 'exported' | 'state' | 'ack'
+  console.log(e.data.rwm, e.data.summary);
+});</code></pre>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>Biblioteca JavaScript</h2>
+    <p>Sem interface: validação, contas, geometria e ficheiros. A geometria corre num <i>web worker</i>, por isso a página do site nunca bloqueia.</p>
+<pre><code>&lt;script src="https://dvdduarte.github.io/robot-wheel-mold/web/rwm-core.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const p = {preset: 'beetle', tireD: 66, boreType: 'D (com plano)', boreS: 6, flatD: 0.5};
+
+  RobotWheelMold.validate(p);                 // [] ou lista de erros em texto
+  RobotWheelMold.summary(p);                  // contas rápidas, sem geometria (parafusos, lista de material, …)
+
+  const r = await RobotWheelMold.build(p);    // {parts: [{key, name, volume, pos}], summary, ms}
+  // r.parts[i].pos = Float32Array de triângulos em mm → serve para three.js, babylon.js, …
+
+  const zip  = await RobotWheelMold.exportZip(p);      // {blob, filename}: todos os STL + LEIA-ME
+  const cubo = await RobotWheelMold.exportHubTest(p);  // {blob, filename}: STL do teste de encaixe
+&lt;/script&gt;</code></pre>
+    <p class="muted">Outras funções: <code>RobotWheelMold.schema()</code> (lista de parâmetros com tipo, valor por defeito e limites), <code>defaults()</code>, <code>presets()</code>, <code>normalize(p)</code>, <code>toSTL(part)</code> e <code>addinJson(p)</code> (gera o <code>last_settings.json</code> do add-in do Fusion).</p>
+
+    <h3>Experimentar aqui</h3>
+    <div class="row">
+      <button type="button" class="primary" id="lBuild">RobotWheelMold.build({preset: 'beetle'})</button>
+      <button type="button" id="lHub">exportHubTest(…) e descarregar</button>
+    </div>
+    <pre class="out" id="lOut">O resultado aparece aqui.</pre>
+  </section>
+
+  <section>
+    <h2>Parâmetros</h2>
+    <p class="lead">A mesma lista do add-in do Fusion. Valores em mm, salvo indicação. Esta tabela é gerada a partir de <code>RobotWheelMold.schema()</code>.</p>
+    <div class="tablebox"><table id="ptable"><thead><tr><th>Chave</th><th>Descrição</th><th>Tipo</th><th>Por defeito</th><th>Valores</th></tr></thead><tbody></tbody></table></div>
+    <p class="muted" style="margin-top:10px">Predefinições: <code>beetle</code>, <code>antweight</code>, <code>hobby</code>. Valores de opções aceitam o texto completo ou o início (por exemplo, <code>boreType=hex</code>).</p>
+  </section>
+
+  <p class="muted">Código aberto (MIT): <a href="https://github.com/DvdDuarte/robot-wheel-mold">github.com/DvdDuarte/robot-wheel-mold</a> · <a href="index.html">abrir a ferramenta</a></p>
+</main>
+
+<script src="rwm-core.js"></script>
+<script src="embed.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+/* tabela de parâmetros */
+const tb = document.querySelector('#ptable tbody');
+for (const s of RobotWheelMold.schema()) {
+  const tr = document.createElement('tr');
+  const vals = s.options ? s.options.join(' · ') : (s.type === 'integer' ? `${s.min} – ${s.max}` : s.type === 'boolean' ? 'true / false' : '≥ 0');
+  for (const [txt, code] of [[s.id, true], [`${s.tab} › ${s.label}`], [s.type], [String(s.default), true], [vals]]) {
+    const td = document.createElement('td');
+    if (code) { const c = document.createElement('code'); c.textContent = txt; td.appendChild(c); } else td.textContent = txt;
+    tr.appendChild(td);
+  }
+  tb.appendChild(tr);
+}
+/* demo do componente */
+const demo = $('demo'), dOut = $('dOut');
+let exploded = false;
+demo.addEventListener('rwm-change', e => {
+  const s = e.detail.summary;
+  dOut.textContent = e.detail.errors.length ? 'Erros: ' + e.detail.errors.join(' | ')
+    : s ? `rwm-change → silicone ${s.siliconeVolumeMl} mL, roda ~${s.wheelMassG} g, parafusos: ${s.bolts ? s.bolts.count + ' × ' + s.bolts.size + ' × ' + s.bolts.lengthMm + ' mm' : '—'}` : 'rwm-change';
+});
+$('dBeetle').onclick = () => demo.setParams({preset: 'beetle'}, true);
+$('dAnt').onclick = () => demo.setParams({preset: 'antweight'}, true);
+$('dMoto').onclick = () => demo.setParams({profile: 'Arredondado (mota)', treadType: 'Em V (chevron)', treadN: 12, treadW: 2.5, treadDp: 1.8, treadAngle: 35, split: true});
+$('dExplode').onclick = () => { exploded = !exploded; demo.setView({explode: exploded}); };
+$('dState').onclick = async () => { const st = await demo.getState(); dOut.textContent = JSON.stringify(st.summary, null, 2); };
+/* demo da biblioteca */
+const lOut = $('lOut');
+$('lBuild').onclick = async () => {
+  lOut.textContent = 'A gerar…';
+  try {
+    const r = await RobotWheelMold.build({preset: 'beetle'});
+    lOut.textContent = `${r.parts.length} peças em ${r.ms} ms\n` + r.parts.map(x => `  ${x.key.padEnd(7)} ${String(x.pos.length / 9).padStart(6)} triângulos  ${x.volume.toFixed(1)} cm³`).join('\n')
+      + '\n\nsummary = ' + JSON.stringify(r.summary, null, 2);
+  } catch (err) { lOut.textContent = 'Erro: ' + err.message; }
+};
+$('lHub').onclick = async () => {
+  lOut.textContent = 'A gerar o teste do cubo…';
+  try {
+    const r = await RobotWheelMold.exportHubTest(Object.assign({preset: 'beetle'}, {}));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.filename; a.click();
+    lOut.textContent = `${r.filename}: ${(r.blob.size / 1024).toFixed(0)} KB, ${r.part.pos.length / 9} triângulos, ${r.part.volume.toFixed(2)} cm³`;
+  } catch (err) { lOut.textContent = 'Erro: ' + err.message; }
+};
+</script>
+</body>
+</html>

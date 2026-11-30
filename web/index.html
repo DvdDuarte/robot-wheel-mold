@@ -100,6 +100,14 @@ dl.kv dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-
 .btns { display: flex; flex-direction: column; gap: 8px; }
 .note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .warn { color: var(--warn); }
+/* modos de interface para incorporar noutros sites (?ui=viewer | ?ui=compact) */
+body.ui-viewer .params, body.ui-viewer .side { display: none; }
+body.ui-viewer .app { grid-template-columns: minmax(0, 1fr); }
+body.ui-compact .side { display: none; }
+body.ui-compact .app { grid-template-columns: 320px minmax(0, 1fr); }
+@media (max-width: 760px) { body.ui-compact .app { grid-template-columns: minmax(0, 1fr); } }
+.credit { position: absolute; left: 10px; bottom: 10px; font: 11px var(--f-body); color: var(--muted); text-decoration: none; }
+.credit:hover { color: var(--accent); }
 </style>
 
 <div class="app">
@@ -116,6 +124,7 @@ dl.kv dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-
   <div class="card viewer" id="viewer">
     <div class="toolbar" id="toolbar"></div>
     <div class="busy" id="busy">a preparar…</div>
+    <a class="credit" id="credit" href="https://dvdduarte.github.io/robot-wheel-mold/web/" target="_blank" rel="noopener" hidden>Roda + Molde ↗</a>
   </div>
 
   <div class="side">
@@ -133,471 +142,44 @@ dl.kv dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-
       <h2>Exportar</h2>
       <div class="btns">
         <button class="btn primary" id="btnZip">Descarregar STL (.zip)</button>
+        <button class="btn" id="btnHub">STL de teste do cubo (test fit)</button>
         <button class="btn" id="btnJson">Parâmetros para o add-in do Fusion (.json)</button>
       </div>
-      <p class="note" id="exportNote">O .zip leva a jante e as peças do molde em STL (mm, eixo Z para cima), o pneu de referência e um LEIA-ME com a lista de material.</p>
+      <p class="note" id="exportNote">O .zip leva a jante e as peças do molde em STL (mm, eixo Z para cima), o pneu de referência e um LEIA-ME. O teste do cubo é só o cubo com o furo do eixo, para experimentar o encaixe no motor antes de imprimir a jante.</p>
     </section>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@jscad/modeling@2.12.0/dist/jscad-modeling.min.js"></script>
+<script src="rwm-core.js"></script>
 <script>
 "use strict";
-const JSCAD_URL = 'https://cdn.jsdelivr.net/npm/@jscad/modeling@2.12.0/dist/jscad-modeling.min.js';
+const RWM = window.RobotWheelMold, X = RWM._internal;
+const {TABS, PARAMS, DEFAULTS, PRESETS, TREAD_PRESETS, RIM_STYLES, METALS, CALC} = X;
 
 /* =====================================================================================
-   GEOMETRIA E CÁLCULOS (mm). Esta função corre na página e, copiada como texto, num worker.
-   Não pode usar nada de fora dela além do argumento J (jscadModeling).
+   ESTADO: valores guardados < parâmetros do URL < mensagens do site anfitrião
    ===================================================================================== */
-function GEOM(J) {
-  const BORE = ['Redondo', 'Hexagonal', 'D (com plano)'];
-  const SPOKES = ['Raios retos', 'Raios inclinados'];
-  const TREAD_AROUND = ['Ranhuras axiais', 'Diagonais', 'Em V (chevron)', 'Blocos'];
-  const TREAD_CIRC = ['Circunferenciais', 'Blocos'];
-  const TREAD_ANGLED = ['Diagonais', 'Em V (chevron)'];
-  const BOLTS = {
-    'M2.5': {d: 2.5, hole: 2.9, pitch: .45, nutS: 5, nutH: 2, washD: 5, washT: .5, headD: 4.5},
-    'M3': {d: 3, hole: 3.4, pitch: .5, nutS: 5.5, nutH: 2.4, washD: 7, washT: .5, headD: 5.5},
-    'M4': {d: 4, hole: 4.5, pitch: .7, nutS: 7, nutH: 3.2, washD: 9, washT: .8, headD: 7},
-    'M5': {d: 5, hole: 5.5, pitch: .8, nutS: 8, nutH: 4, washD: 10, washT: 1, headD: 8.5},
-    'M6': {d: 6, hole: 6.6, pitch: 1, nutS: 10, nutH: 5, washD: 12, washT: 1.6, headD: 10},
-  };
-  const LENGTHS = [6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120];
-  const SET = {'M2': 1.6, 'M2.5': 2.05, 'M3': 2.5, 'M4': 3.3};
-  const rad = a => a * Math.PI / 180;
-
-  function boreCircR(p) { return p.boreType === BORE[1] ? p.boreS / 2 / Math.cos(rad(30)) : p.boreS / 2; }
-
-  function derived(p) {
-    const d = {};
-    d.Rt = p.tireD / 2; d.Rr = p.rimD / 2; d.gap = d.Rt - d.Rr; d.hubR = p.hubD / 2;
-    d.flange = p.rimStyle === 'Flange para motor';
-    d.spokes = SPOKES.includes(p.rimStyle);
-    d.lights = p.rimStyle === 'Disco com furos de alívio' && p.lightN > 0;
-    const hubW = d.flange ? p.webT : p.hubW;
-    d.hz0 = (p.width - hubW) / 2; d.hz1 = (p.width + hubW) / 2; d.prot = Math.max(0, -d.hz0);
-    d.tread = p.treadType !== 'Liso' && p.treadDp > 0;
-    d.treadDp = d.tread ? p.treadDp : 0;
-    d.moto = p.profile === 'Arredondado (mota)' && p.crownDrop > 0;
-    d.Re = d.moto ? d.Rt - p.crownDrop : d.Rt;
-    d.free = d.Re - p.edgeChamfer - d.Rr - d.treadDp;
-    d.Rm = d.Rt + p.wall;
-    d.webOut = d.Rr - p.rimT; d.lightR = (d.hubR + d.webOut) / 2;
-    d.pourR = d.Rr + d.free / 2;
-    d.keyReach = p.keyN > 0 ? p.keyDepth + p.keyBulb / 2 : 0;
-    d.radDp = p.radN > 0 ? p.radDp : 0;
-    d.reach = Math.max(d.keyReach, d.radDp);
-    return d;
-  }
-
-  function profileR(p, d, z) {
-    if (!d.moto) return d.Rt;
-    const c = p.width / 2, s = p.crownDrop, R = (c * c + s * s) / (2 * s), dz = z - c;
-    return d.Rt - R + Math.sqrt(Math.max(0, R * R - dz * dz));
-  }
-  function outerR(p, d, z) {
-    let r = profileR(p, d, z);
-    const ch = p.edgeChamfer;
-    if (ch > 0) r = Math.min(r, d.Re - ch + z, d.Re - ch + (p.width - z));
-    return r;
-  }
-
-  function boltPlan(p, d) {
-    const b = BOLTS[p.boltSize];
-    let n = p.boltN;
-    if (p.boltAuto) { const rb = (d.Rt + d.Rm) / 2; n = Math.max(4, Math.ceil(2 * Math.PI * rb / 40)); n += n % 2; }
-    const grip = p.baseT + p.width + 2 * p.lipH + p.lidT;
-    const protr = Math.max(1.5, 2 * b.pitch);
-    let lmin, lmax, length = null, pocket = 0, baseNeed = 0;
-    if (p.nutTrap) {
-      const stack = b.washT + grip;
-      lmin = stack - (p.baseT - 1.2) + b.nutH + protr; lmax = stack;
-      const fits = LENGTHS.filter(L => L >= lmin - 1e-6 && L <= lmax + 1e-6);
-      length = fits.length ? fits[fits.length - 1] : ([...LENGTHS].reverse().find(L => L <= lmax) || null);
-      if (length) { pocket = (stack - length) + b.nutH + protr + .3; baseNeed = pocket + 1.2; }
-    } else {
-      lmin = 2 * b.washT + grip + b.nutH + protr; lmax = lmin + 10;
-      length = LENGTHS.find(L => L >= lmin - 1e-6) || null;
-    }
-    return Object.assign({size: p.boltSize, n, grip, lmin, lmax, length, pocket, baseNeed, nuts: n,
-      washers: p.nutTrap ? n : 2 * n}, b);
-  }
-
-  const keyAngle = (p, i) => 2 * Math.PI * i / p.keyN;
-  function distPS(px, py, ax, ay, bx, by) {
-    const vx = bx - ax, vy = by - ay;
-    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
-    return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
-  }
-  function distSS(a0, a1, b0, b1) {
-    return Math.min(distPS(a0[0], a0[1], b0[0], b0[1], b1[0], b1[1]), distPS(a1[0], a1[1], b0[0], b0[1], b1[0], b1[1]),
-      distPS(b0[0], b0[1], a0[0], a0[1], a1[0], a1[1]), distPS(b1[0], b1[1], a0[0], a0[1], a1[0], a1[1]));
-  }
-  function radLayout(p, delta) {
-    const out = [];
-    if (p.radN <= 0) return out;
-    const off = p.keyN > 0 ? Math.PI / p.keyN : 0, step = 2 * Math.PI / p.radN, rows = Math.max(1, p.radRows);
-    for (let k = 0; k < rows; k++) {
-      const z = p.width * (k + 1) / (rows + 1);
-      const o = off + (rows > 1 ? (k % 2 ? delta : -delta) : 0);
-      for (let i = 0; i < p.radN; i++) out.push([step * i + o, z]);
-    }
-    return out;
-  }
-  function holesClash(p, d, holes) {
-    if (p.keyN === 0 || p.radN === 0) return false;
-    const hr = p.radD / 2, rb = d.Rr - p.keyDepth, r0 = d.Rr - p.radDp;
-    for (const [ha] of holes) {
-      const h0 = [r0 * Math.cos(ha), r0 * Math.sin(ha)], h1 = [d.Rr * Math.cos(ha), d.Rr * Math.sin(ha)];
-      for (let k = 0; k < p.keyN; k++) {
-        const ka = keyAngle(p, k), c = Math.cos(ka), s = Math.sin(ka);
-        if (distPS(rb * c, rb * s, h0[0], h0[1], h1[0], h1[1]) < hr + p.keyBulb / 2 + .6) return true;
-        if (distSS(h0, h1, [rb * c, rb * s], [d.Rr * c, d.Rr * s]) < hr + p.keyNeck / 2 + .6) return true;
-      }
-    }
-    return false;
-  }
-  function staggerDelta(p) {
-    if (!p.radStagger || p.radN <= 0 || p.radRows < 2) return 0;
-    const step = 2 * Math.PI / p.radN;
-    if (p.keyN === 0) return step / 4;
-    const d = derived(p);
-    for (let k = 40; k > 0; k--) { const dl = step / 4 * k / 40; if (!holesClash(p, d, radLayout(p, dl))) return dl; }
-    return 0;
-  }
-  const radHoles = p => radLayout(p, staggerDelta(p));
-
-  function check(p) {
-    const e = [], d = derived(p);
-    for (const [k, lab] of [['tireD', 'Ø do pneu'], ['width', 'largura'], ['rimD', 'Ø da jante'], ['rimT', 'espessura do aro'],
-      ['webT', 'espessura do disco'], ['hubD', 'Ø do cubo'], ['hubW', 'largura do cubo'], ['boreS', 'Ø do eixo'],
-      ['wall', 'parede do anel'], ['baseT', 'base'], ['lidT', 'tampa'], ['lipH', 'ressalto'], ['pourD', 'furo de vazamento']]) {
-      if (!(p[k] > 0)) e.push(`"${lab}" tem de ser maior que zero.`);
-    }
-    if (e.length) return e;
-    if (d.gap < 1) e.push('A jante tem de ter pelo menos 2 mm de diâmetro a menos que o pneu.');
-    if (p.profile === 'Arredondado (mota)') {
-      if (p.crownDrop <= 0) e.push('Perfil de mota: a redução nas bordas tem de ser > 0.');
-      else if (p.crownDrop > p.width / 2) e.push(`Perfil de mota: a redução nas bordas não pode passar de ${(p.width / 2).toFixed(1)} mm.`);
-      else if (d.Re - d.Rr < 1.5) e.push(`Perfil de mota: nas bordas ficam só ${(d.Re - d.Rr).toFixed(1)} mm de silicone.`);
-      if (!p.split) e.push('Com perfil de mota o anel do molde tem de ser em 2 metades.');
-    }
-    if (p.edgeChamfer < 0) e.push('O chanfro das bordas não pode ser negativo.');
-    else if (p.edgeChamfer > Math.min(p.width / 4, 3)) e.push(`Chanfro das bordas demasiado grande: máx. ${Math.min(p.width / 4, 3).toFixed(1)} mm.`);
-    if (p.keyN > 0) {
-      if (p.keyNeck <= 0 || p.keyBulb <= 0 || p.keyDepth <= 0) e.push('Rasgos: pescoço, Ø do fundo e profundidade têm de ser > 0.');
-      else if (p.keyBulb < p.keyNeck + .4) e.push('Rasgos: o fundo redondo tem de ser mais largo que o pescoço.');
-      if (d.keyReach > p.rimT - 1) e.push(`Rasgos demasiado fundos: com ${p.rimT} mm de aro, profundidade + Ø/2 ≤ ${(p.rimT - 1).toFixed(1)} mm.`);
-      if (2 * Math.PI * (d.Rr - p.keyDepth) / p.keyN < p.keyBulb + 1.5) e.push('Demasiados rasgos para este diâmetro.');
-    }
-    if (p.radN > 0) {
-      const rows = Math.max(1, p.radRows);
-      if (p.radD <= 0 || p.radDp <= 0) e.push('Furos radiais: Ø e profundidade têm de ser > 0.');
-      else if (p.radDp > p.rimT - 1) e.push(`Furos radiais demasiado fundos: máx. ${(p.rimT - 1).toFixed(1)} mm.`);
-      else if (p.width / (rows + 1) < p.radD / 2 + .8) e.push('Furos radiais: demasiadas filas ou Ø grande demais para a largura.');
-      else if (holesClash(p, d, radHoles(p))) e.push('Os furos radiais tocam nos rasgos: muda o n.º de furos/rasgos, o Ø ou a profundidade.');
-    }
-    if (p.treadType !== 'Liso') {
-      if (p.treadW <= 0 || p.treadDp <= 0) e.push('Piso: largura e profundidade das ranhuras têm de ser > 0.');
-      if (TREAD_AROUND.includes(p.treadType)) {
-        const w = TREAD_ANGLED.includes(p.treadType) ? p.treadW / Math.cos(rad(p.treadAngle)) : p.treadW;
-        if (p.treadN * w > .7 * Math.PI * p.tireD) e.push('Piso: demasiadas ranhuras para o perímetro do pneu.');
-      }
-      if (TREAD_CIRC.includes(p.treadType) && p.treadCircN * (p.treadW + 1.5) > p.width - 1) e.push('Piso: as ranhuras circunferenciais não cabem na largura.');
-      if (p.treadType !== 'Ranhuras axiais' && !p.split) e.push('Com este piso o anel do molde tem de ser em 2 metades.');
-    }
-    if (p.webT > p.width) e.push('O disco central não pode ser mais largo que a roda.');
-    if (d.webOut - d.hubR < .5) e.push('O cubo é demasiado grande para o interior do aro.');
-    const rb = boreCircR(p) + p.boreClr;
-    if (rb > d.hubR - 1) e.push('O furo do eixo deixa menos de 1 mm de parede no cubo.');
-    if (p.boreType === BORE[2] && p.flatD >= p.boreS / 2) e.push('O plano do furo em D tem de ser menor que o raio.');
-    if (d.prot > 0 && (d.prot > p.lipH + p.baseT - 1 || d.prot > p.lipH + p.lidT - 1))
-      e.push(`O cubo sai ${d.prot.toFixed(1)} mm para cada lado: aumenta a base/tampa do molde.`);
-    if (d.spokes) {
-      if (p.spokeW <= 0) e.push('Raios: a largura tem de ser > 0.');
-      else if (p.spokeN * (p.spokeW + .8) > 2 * Math.PI * d.hubR) e.push('Raios demasiado largos (ou demasiados) para o cubo.');
-    }
-    if (d.flange && p.hubBoltN < 3) e.push('A "Flange para motor" precisa de pelo menos 3 furos de fixação.');
-    if (p.setScrew && !d.flange) {
-      const need = SET[p.setScrewSize] + 2;
-      if (d.prot < need) e.push(`O parafuso de aperto ${p.setScrewSize} precisa que o cubo saia ${need.toFixed(1)} mm de cada lado (largura do cubo ≥ ${(p.width + 2 * need).toFixed(1)} mm).`);
-      if (d.hubR - rb < 2) e.push('O cubo é demasiado fino para o parafuso de aperto.');
-    }
-    if (d.lights) {
-      const span = d.webOut - d.hubR;
-      if (p.lightD <= 0 || p.lightD > span - 1) e.push(`Furos de alívio: Ø entre 0 e ${Math.max(0, span - 1).toFixed(1)} mm.`);
-      else if (p.lightN > 1 && 2 * Math.PI * d.lightR / p.lightN < p.lightD + 1) e.push('Demasiados furos de alívio para o Ø escolhido.');
-    }
-    if (p.hubBoltN > 0) {
-      const rc = p.hubBoltC / 2, hr = p.hubBoltD / 2;
-      if (p.hubBoltD <= 0 || rc - hr < rb + .8 || rc + hr > d.webOut - .5) e.push('Furos de fixação: o círculo tem de ficar entre o furo do eixo e o aro.');
-      if (d.lights && Math.abs(rc - d.lightR) < hr + p.lightD / 2 + .5) e.push('Furos de fixação e de alívio sobrepõem-se.');
-      if (d.spokes && rc + hr > d.hubR - .5) e.push('Com raios, os furos de fixação têm de ficar dentro do cubo.');
-    }
-    if (p.clr > p.lipH) e.push('Folga de encaixe exagerada.');
-    const bp = boltPlan(p, d);
-    if (bp.n > 0) {
-      const need = Math.max(bp.hole + 3, bp.washD + 1);
-      if (p.wall < need) e.push(`Com parafusos ${bp.size} a parede do anel tem de ter pelo menos ${need.toFixed(1)} mm.`);
-      if (!bp.length) e.push(`Não há parafuso ${bp.size} comercial com o comprimento necessário.`);
-      else if (p.nutTrap && p.baseT < bp.baseNeed - 1e-6) e.push(`Para embutir a porca a base tem de ter pelo menos ${(Math.ceil(bp.baseNeed * 2) / 2).toFixed(1)} mm.`);
-    }
-    if (d.free - .4 < 1.5) e.push(`Fica pouco espaço para vazar o silicone nas bordas (${Math.max(0, d.free).toFixed(1)} mm).`);
-    if (p.ventN > 0 && p.ventD <= 0) e.push('Ø dos respiros tem de ser > 0.');
-    return e;
-  }
-
-  /* ---------------------------------------------------------------- construção 3D */
-  function build(p, hq) {
-    const {primitives: pr, booleans: bo, transforms: tr, extrusions: ex, geometries: ge, measurements: me} = J;
-    const d = derived(p), W = p.width;
-    const SEG = hq ? 112 : 56, SEGS = hq ? 32 : 16;
-    const cyl = (r, z0, z1, x = 0, y = 0, seg = SEGS) => pr.cylinder({radius: r, height: z1 - z0, center: [x, y, (z0 + z1) / 2], segments: seg});
-    const cone = (r0, z0, r1, z1, x = 0, y = 0, seg = SEGS) => pr.cylinderElliptic({height: z1 - z0, startRadius: [r0, r0], endRadius: [r1, r1], center: [x, y, (z0 + z1) / 2], segments: seg});
-    const box = (cx, cy, cz, ang, L, w, H) => tr.translate([cx, cy, cz], tr.rotateZ(ang, pr.cuboid({size: [L, w, H]})));
-    const rbox = (r0, r1, ang, w, z0, z1) => { const rc = (r0 + r1) / 2; return box(rc * Math.cos(ang), rc * Math.sin(ang), (z0 + z1) / 2, ang, r1 - r0, w, z1 - z0); };
-    function revolve(pts) {
-      // pts: [[r, z], ...] contorno fechado; garante sentido anti-horário
-      const clean = pts.filter((q, i) => i === 0 || Math.abs(q[0] - pts[i - 1][0]) > 1e-6 || Math.abs(q[1] - pts[i - 1][1]) > 1e-6);
-      let a = 0; for (let i = 0; i < clean.length; i++) { const [x1, y1] = clean[i], [x2, y2] = clean[(i + 1) % clean.length]; a += x1 * y2 - x2 * y1; }
-      if (a < 0) clean.reverse();
-      return ex.extrudeRotate({segments: SEG}, pr.polygon({points: clean}));
-    }
-    function prism(kind, s, flat, z0, z1, grow) {
-      const r = s / 2 + grow;
-      if (kind === BORE[1]) return tr.rotateZ(Math.PI / 6, pr.cylinder({radius: r / Math.cos(rad(30)), height: z1 - z0, center: [0, 0, (z0 + z1) / 2], segments: 6}));
-      const c = cyl(r, z0, z1, 0, 0, SEGS * 2);
-      if (kind === BORE[2] && flat > 0) {
-        const xf = r - flat, big = 2 * r + 2;
-        return bo.intersect(c, pr.cuboid({size: [xf + big, 2 * big, z1 - z0 + 1], center: [(xf - big) / 2, 0, (z0 + z1) / 2]}));
-      }
-      return c;
-    }
-    const U = list => list.length ? (list.length === 1 ? list[0] : bo.union(list)) : null;
-
-    /* ---- jante */
-    const Rr = d.Rr, rimT = p.rimT, hubR = d.hubR, webT = p.webT, wz0 = W / 2 - webT / 2, wz1 = W / 2 + webT / 2;
-    const hz0 = Math.min(d.hz0, wz0), hz1 = Math.max(d.hz1, wz1);
-    const ri = Math.max(.2, (p.boreType === BORE[2] ? p.boreS / 2 - p.flatD : p.boreS / 2) - .4);
-    const rO = Rr - rimT;
-    let rim;
-    if (d.spokes) {
-      const hub = revolve([[ri, hz0], [hubR, hz0], [hubR, hz1], [ri, hz1]]);
-      const ringR = revolve([[rO, 0], [Rr, 0], [Rr, W], [rO, W]]);
-      const r_in = hubR - .3, r_out = rO + .3, sw = p.spokeW, sp = [];
-      for (let i = 0; i < p.spokeN; i++) {
-        const a0 = 2 * Math.PI * i / p.spokeN;
-        if (p.rimStyle === 'Raios retos') sp.push(rbox(r_in, r_out, a0, sw, wz0, wz1));
-        else {
-          const a1 = a0 + rad(p.spokeSweep);
-          const x0 = r_in * Math.cos(a0), y0 = r_in * Math.sin(a0), x1 = r_out * Math.cos(a1), y1 = r_out * Math.sin(a1);
-          sp.push(box((x0 + x1) / 2, (y0 + y1) / 2, W / 2, Math.atan2(y1 - y0, x1 - x0), Math.hypot(x1 - x0, y1 - y0), sw, webT));
-        }
-      }
-      rim = bo.union(hub, ringR, ...sp);
-    } else {
-      rim = revolve([[ri, hz0], [hubR, hz0], [hubR, wz0], [rO, wz0], [rO, 0], [Rr, 0], [Rr, W], [rO, W], [rO, wz1], [hubR, wz1], [hubR, hz1], [ri, hz1]]);
-    }
-    const out = Rr + .1, zlo = Math.min(0, hz0), zhi = Math.max(W, hz1);
-    const cuts = [];
-    if (p.keyN > 0) {
-      const rb = Rr - p.keyDepth;
-      for (let i = 0; i < p.keyN; i++) {
-        const a = keyAngle(p, i);
-        cuts.push(rbox(rb, out + .5, a, p.keyNeck, -.1, W + .1));
-        cuts.push(cyl(p.keyBulb / 2, -.1, W + .1, rb * Math.cos(a), rb * Math.sin(a)));
-      }
-    }
-    if (p.radN > 0) {
-      const hr = p.radD / 2, r0 = Rr - p.radDp, L = out + .5 - r0;
-      for (const [a, z] of radHoles(p)) {
-        const c = tr.rotateY(Math.PI / 2, pr.cylinder({radius: hr, height: L, segments: SEGS}));
-        cuts.push(tr.translate([0, 0, z], tr.rotateZ(a, tr.translate([r0 + L / 2, 0, 0], c))));
-      }
-    }
-    if (d.lights) for (let i = 0; i < p.lightN; i++) { const a = 2 * Math.PI * (i + .5) / p.lightN; cuts.push(cyl(p.lightD / 2, zlo - .1, zhi + .1, d.lightR * Math.cos(a), d.lightR * Math.sin(a))); }
-    if (p.hubBoltN > 0) for (let i = 0; i < p.hubBoltN; i++) { const a = 2 * Math.PI * i / p.hubBoltN, rc = p.hubBoltC / 2; cuts.push(cyl(p.hubBoltD / 2, zlo - .1, zhi + .1, rc * Math.cos(a), rc * Math.sin(a))); }
-    if (p.setScrew && !d.flange && d.prot > 0) {
-      const sr = SET[p.setScrewSize] / 2, L = hubR + .2;
-      cuts.push(tr.translate([L / 2, 0, d.hz0 / 2], tr.rotateY(Math.PI / 2, pr.cylinder({radius: sr, height: L, segments: SEGS}))));
-    }
-    cuts.push(prism(p.boreType, p.boreS, p.flatD, zlo - .2, zhi + .2, p.boreClr));
-    rim = bo.subtract(rim, U(cuts));
-
-    /* ---- forma do pneu e anel */
-    const Re = d.Re, Rt = d.Rt, Rm = d.Rm, lip = p.lipH, clr = p.clr;
-    const nz = d.moto ? (hq ? 48 : 24) : 1;
-    const zs = new Set([0, W]);
-    for (let i = 1; i < nz; i++) zs.add(W * i / nz);
-    if (p.edgeChamfer > 0) { zs.add(Math.min(W / 2, p.edgeChamfer + (Rt - Re))); zs.add(Math.max(W / 2, W - p.edgeChamfer - (Rt - Re))); zs.add(p.edgeChamfer); zs.add(W - p.edgeChamfer); }
-    const zl = [...zs].filter(z => z >= 0 && z <= W).sort((a, b) => a - b);
-    const prof = zl.map(z => [outerR(p, d, z), z]);                 // perfil exterior com chanfro
-    const tireIn = Rr - d.reach - .2;
-    let tire = revolve([[tireIn, 0], ...prof, [tireIn, W]]);
-    let ring = revolve([[Re, -lip], [Rm, -lip], [Rm, W + lip], [Re, W + lip], [Re, W], ...[...prof].reverse(), [Re, 0]]);
-
-    let ribs = null;
-    if (d.tread) {
-      const tt = p.treadType, w = p.treadW, r0 = Re - p.treadDp - .3, r1 = Rt + .6, L = r1 - r0, rc = (r0 + r1) / 2, t = rad(p.treadAngle), parts = [];
-      const strip = (a, zc, toff, ang, len) => tr.translate([0, 0, zc], tr.rotateZ(a + toff / rc, tr.translate([rc, 0, 0], tr.rotateX(-ang, pr.cuboid({size: [L, w, len]})))));
-      if (TREAD_AROUND.includes(tt)) {
-        const lo = [], hi = [];
-        for (let j = 0; j < p.treadN; j++) {
-          const a = 2 * Math.PI * j / p.treadN;
-          if (tt === 'Ranhuras axiais' || tt === 'Blocos') parts.push(rbox(r0, r1, a, w, -.1, W + .1));
-          else if (tt === 'Diagonais') parts.push(strip(a, W / 2, 0, t, W / Math.cos(t) + 2 * w));
-          else { const off = -(W / 4) * Math.tan(t); lo.push(strip(a, W / 4, off, t, (W / 2) / Math.cos(t) + w)); hi.push(strip(a, 3 * W / 4, off, -t, (W / 2) / Math.cos(t) + w)); }
-        }
-        if (lo.length) { parts.push(bo.intersect(U(lo), cyl(r1 + .1, -.1, W / 2, 0, 0, SEG))); parts.push(bo.intersect(U(hi), cyl(r1 + .1, W / 2, W + .1, 0, 0, SEG))); }
-      }
-      if (TREAD_CIRC.includes(tt)) for (let k = 0; k < p.treadCircN; k++) { const z = W * (k + 1) / (p.treadCircN + 1); parts.push(revolve([[r0, z - w / 2], [r1, z - w / 2], [r1, z + w / 2], [r0, z + w / 2]])); }
-      if (parts.length) {
-        const inset = revolve([[.5, 0], ...zl.map(z => [profileR(p, d, z) - p.treadDp, z]), [.5, W]]);
-        ribs = bo.subtract(bo.intersect(U(parts), cyl(Rt + .6, 0, W, 0, 0, SEG)), inset);
-        ring = bo.union(ring, ribs);
-      }
-    }
-    tire = bo.subtract(tire, rim);
-    if (ribs) tire = bo.subtract(tire, ribs);
-
-    /* ---- parafusos do molde */
-    const bp = boltPlan(p, d), bolts = [];
-    if (bp.n > 0) { const rbolt = (Rt + Rm) / 2; for (let i = 0; i < bp.n; i++) { const a = rad(90 / bp.n + 360 * i / bp.n); bolts.push([rbolt * Math.cos(a), rbolt * Math.sin(a), a]); } }
-    const boltR = bp.hole / 2, zB0 = -lip - p.baseT, zL1 = W + lip + p.lidT, prot = d.prot;
-
-    /* ---- base */
-    const ax = .01;
-    let base = revolve(prot > 0
-      ? [[ax, zB0], [Rm, zB0], [Rm, -lip], [Re - clr, -lip], [Re - clr, 0], [hubR + clr, 0], [hubR + clr, -prot], [ax, -prot]]
-      : [[ax, zB0], [Rm, zB0], [Rm, -lip], [Re - clr, -lip], [Re - clr, 0], [ax, 0]]);
-    base = bo.union(base, prism(p.boreType, p.boreS, p.flatD, -prot - .01, zL1, -clr));
-    const bc = [];
-    for (const [x, y, a] of bolts) {
-      bc.push(cyl(boltR, zB0 - .1, .1, x, y));
-      if (p.nutTrap) bc.push(tr.translate([x, y, 0], tr.rotateZ(a, pr.cylinder({radius: (bp.nutS / 2 + clr) / Math.cos(rad(30)), height: bp.pocket + .1, center: [0, 0, zB0 - .1 + (bp.pocket + .1) / 2], segments: 6}))));
-    }
-    if (bc.length) base = bo.subtract(base, U(bc));
-
-    /* ---- anel (furos + metades) */
-    if (bolts.length) ring = bo.subtract(ring, U(bolts.map(([x, y]) => cyl(boltR, -lip - .1, W + lip + .1, x, y))));
-    let rings;
-    if (p.split) {
-      const big = Rm + 2;
-      rings = [['ringA', 'Anel A', bo.intersect(ring, pr.cuboid({size: [2 * big, big, W + 2 * lip + 2], center: [0, big / 2, W / 2]}))],
-               ['ringB', 'Anel B', bo.intersect(ring, pr.cuboid({size: [2 * big, big, W + 2 * lip + 2], center: [0, -big / 2, W / 2]}))]];
-    } else rings = [['ringA', 'Anel', ring]];
-
-    /* ---- tampa */
-    const rh = boreCircR(p) + clr;
-    let lid = revolve(prot > 0
-      ? [[hubR + clr, W], [Re - clr, W], [Re - clr, W + lip], [Rm, W + lip], [Rm, zL1], [rh, zL1], [rh, W + prot], [hubR + clr, W + prot]]
-      : [[rh, W], [Re - clr, W], [Re - clr, W + lip], [Rm, W + lip], [Rm, zL1], [rh, zL1]]);
-    const lc = [];
-    for (const [x, y] of bolts) lc.push(cyl(boltR, W + lip - .1, zL1 + .1, x, y));
-    const pd = Math.min(p.pourD, d.free - .4), pr2 = pd / 2, fdep = Math.min(.7 * p.lidT, pr2 * 1.5), rp = d.pourR;
-    for (let i = 0; i < p.pourN; i++) { const a = 2 * Math.PI * i / p.pourN, x = rp * Math.cos(a), y = rp * Math.sin(a); lc.push(cyl(pr2, W - .1, zL1 + .1, x, y)); lc.push(cone(pr2, zL1 - fdep, pr2 * 2, zL1 + .01, x, y)); }
-    const vr = Math.min(p.ventD, d.free - .4) / 2;
-    if (p.ventN > 0) for (let j = 0; j < p.ventN; j++) { const a = 2 * Math.PI * (j + .5) / p.ventN; lc.push(cyl(vr, W - .1, zL1 + .1, rp * Math.cos(a), rp * Math.sin(a))); }
-    if (p.keyVents && p.keyN > 0) { const rb = Rr - p.keyDepth, kv = Math.min(vr, p.keyBulb / 2 * .8); for (let i = 0; i < p.keyN; i++) { const a = keyAngle(p, i); lc.push(cyl(kv, W - .1, zL1 + .1, rb * Math.cos(a), rb * Math.sin(a))); } }
-    if (lc.length) lid = bo.subtract(lid, U(lc));
-
-    /* ---- fixação (só para ver; sem booleanas) */
-    const hwTop = [], hwBot = [];
-    if (bp.n > 0 && bp.length) {
-      const zh = zL1 + bp.washT;
-      for (const [x, y, a] of bolts) {
-        hwTop.push(cyl(bp.headD / 2, zh, zh + bp.d, x, y), cyl(bp.d / 2, zh - bp.length, zh, x, y), revolveAt(x, y, bp.d / 2 + .1, bp.washD / 2, zL1, zL1 + bp.washT));
-        const nz1 = p.nutTrap ? zB0 + bp.pocket : zB0 - bp.washT;
-        if (!p.nutTrap) hwBot.push(revolveAt(x, y, bp.d / 2 + .1, bp.washD / 2, zB0 - bp.washT, zB0));
-        hwBot.push(tr.translate([x, y, 0], tr.rotateZ(a, pr.cylinder({radius: bp.nutS / 2 / Math.cos(rad(30)), height: bp.nutH, center: [0, 0, nz1 - bp.nutH / 2], segments: 6}))));
-      }
-    }
-    function revolveAt(x, y, r0, r1, z0, z1) { return tr.translate([x, y, 0], ex.extrudeRotate({segments: SEGS}, pr.polygon({points: [[r0, z0], [r1, z0], [r1, z1], [r0, z1]]}))); }
-
-    const parts = [['rim', 'Jante', rim], ['tire', 'Pneu (silicone)', tire], ['base', 'Base', base], ...rings, ['lid', 'Tampa', lid]];
-    const res = parts.map(([key, name, g]) => ({key, name, polys: ge.geom3.toPolygons(g), volume: Math.abs(me.measureVolume(g)) / 1000}));
-    for (const [key, list] of [['hwTop', hwTop], ['hwBot', hwBot]]) {
-      if (!list.length) continue;
-      const polys = []; for (const g of list) for (const q of ge.geom3.toPolygons(g)) polys.push(q);
-      res.push({key, name: key === 'hwTop' ? 'Parafusos e anilhas' : 'Porcas', polys, volume: 0});
-    }
-    return res;
-  }
-
-  function toTriangles(polys) {
-    let n = 0; for (const q of polys) n += q.vertices.length - 2;
-    const pos = new Float32Array(n * 9); let o = 0;
-    for (const q of polys) {
-      const v = q.vertices;
-      for (let i = 1; i < v.length - 1; i++) for (const w of [v[0], v[i], v[i + 1]]) { pos[o++] = w[0]; pos[o++] = w[1]; pos[o++] = w[2]; }
-    }
-    return pos;
-  }
-
-  return {BORE, SPOKES, TREAD_AROUND, TREAD_CIRC, TREAD_ANGLED, BOLTS, SET, derived, boltPlan, check, build, toTriangles, staggerDelta, profileR};
-}
-
-/* =====================================================================================
-   PARÂMETROS (mesmas chaves do add-in do Fusion)
-   ===================================================================================== */
-const L = (id, label, v, tip, step = .1) => ({id, label, kind: 'len', v, tip, step});
-const I = (id, label, v, lo, hi, tip) => ({id, label, kind: 'int', v, lo, hi, tip});
-const B = (id, label, v, tip) => ({id, label, kind: 'bool', v, tip});
-const S = (id, label, opts, v, tip) => ({id, label, kind: 'list', opts, v, tip});
-const TREADS = ['Liso', 'Ranhuras axiais', 'Diagonais', 'Em V (chevron)', 'Circunferenciais', 'Blocos'];
-const RIM_STYLES = ['Disco com furos de alívio', 'Disco cheio', 'Raios retos', 'Raios inclinados', 'Flange para motor'];
-const RIM_MATS = {'Alumínio 6061': 2.70, 'Alumínio 7075': 2.81, 'Aço': 7.85, 'Aço inox': 8.0, 'Titânio': 4.43, 'PLA': 1.24, 'PETG': 1.27, 'ABS': 1.04, 'Nylon (PA)': 1.14, 'TPU': 1.21};
-const PRINT_MATS = ['PLA', 'PETG', 'ABS', 'Nylon (PA)', 'TPU'];
-const METALS = ['Alumínio 6061', 'Alumínio 7075', 'Aço', 'Aço inox', 'Titânio'];
-
-const TABS = [
-  ['Roda', [
-    ['Dimensões', [L('tireD', 'Ø exterior do pneu', 64, 'Diâmetro final da roda.', .5), L('width', 'Largura', 18, '', .5), L('rimD', 'Ø exterior da jante', 48, 'Silicone = (pneu − jante) / 2.', .5)]],
-    ['Perfil do pneu', [S('profile', 'Perfil', ['Plano', 'Arredondado (mota)'], 'Plano'), L('crownDrop', 'Redução do raio nas bordas', 3, 'Perfil em arco: maior no meio.'), L('edgeChamfer', 'Chanfro nas bordas', .8, 'Evita rasgar ao desmoldar e desfiar nas curvas. 0 = aresta viva.')]],
-    ['Piso', [S('treadType', 'Padrão do piso', TREADS, 'Liso'), I('treadN', 'N.º de ranhuras à volta', 16, 1, 120), I('treadCircN', 'N.º de ranhuras circunferenciais', 2, 1, 10), I('treadAngle', 'Ângulo (graus)', 30, 5, 70), L('treadW', 'Largura das ranhuras', 3), L('treadDp', 'Profundidade das ranhuras', 1.5)]],
-  ]],
-  ['Jante', [
-    ['Tipo', [S('rimStyle', 'Tipo de jante', RIM_STYLES, RIM_STYLES[0]), I('spokeN', 'N.º de raios', 5, 3, 12), L('spokeW', 'Largura dos raios', 3.5), I('spokeSweep', 'Inclinação dos raios (graus)', 25, 5, 60)]],
-    ['Aro e disco', [L('rimT', 'Espessura do aro', 8), L('webT', 'Espessura do disco/raios', 4), I('lightN', 'Furos de alívio', 5, 0, 24), L('lightD', 'Ø dos furos de alívio', 7)]],
-    ['Cubo e eixo', [L('hubD', 'Ø do cubo', 12), L('hubW', 'Largura do cubo', 18, 'Maior que a roda = cubo saliente.'), S('boreType', 'Furo do eixo', ['Redondo', 'Hexagonal', 'D (com plano)'], 'D (com plano)'), L('boreS', 'Ø do eixo / entre faces', 4), L('flatD', 'Profundidade do plano (D)', .5, '', .05), L('boreClr', 'Folga no furo', .1, '', .05), B('setScrew', 'Parafuso de aperto', false), S('setScrewSize', 'Medida do aperto', ['M2', 'M2.5', 'M3', 'M4'], 'M3')]],
-    ['Furos de fixação no cubo', [I('hubBoltN', 'N.º de furos', 0, 0, 12), L('hubBoltD', 'Ø dos furos', 3.2), L('hubBoltC', 'Ø do círculo de furação', 14)]],
-    ['Material', [S('rimMat', 'Material da jante', Object.keys(RIM_MATS), 'Alumínio 6061')]],
-  ]],
-  ['Fixação', [
-    ['Rasgos em fechadura', [I('keyN', 'N.º de rasgos', 10, 0, 60, 'O silicone enche-os e o pneu não roda.'), L('keyNeck', 'Largura do pescoço', 2), L('keyBulb', 'Ø do fundo redondo', 3.5), L('keyDepth', 'Profundidade (ao centro do fundo)', 4)]],
-    ['Furos radiais no aro', [I('radN', 'N.º de furos por fila', 10, 0, 60), I('radRows', 'N.º de filas', 2, 1, 6), L('radD', 'Ø dos furos', 2.5), L('radDp', 'Profundidade', 3), B('radStagger', 'Desencontrar as filas', false)]],
-  ]],
-  ['Molde', [
-    ['Paredes e encaixes', [L('wall', 'Parede do anel', 10), L('baseT', 'Espessura da base', 4), L('lidT', 'Espessura da tampa', 4), L('lipH', 'Ressalto de centragem', 3), L('clr', 'Folga de encaixe', .2, '', .05), B('split', 'Anel em 2 metades', true)]],
-    ['Parafusos', [S('boltSize', 'Medida', ['M2.5', 'M3', 'M4', 'M5', 'M6'], 'M3'), B('boltAuto', 'N.º automático', true), I('boltN', 'N.º de parafusos', 4, 0, 16), B('nutTrap', 'Porca embutida na base', false)]],
-    ['Vazamento', [I('pourN', 'Furos de vazamento', 2, 1, 12), L('pourD', 'Ø do vazamento', 5), I('ventN', 'Respiros', 4, 0, 24), L('ventD', 'Ø dos respiros', 1.5), B('keyVents', 'Respiro sobre cada rasgo', true)]],
-    ['Material', [S('moldMat', 'Material do molde', PRINT_MATS, 'PLA')]],
-  ]],
-];
-const PARAMS = {}; for (const [, groups] of TABS) for (const [, items] of groups) for (const it of items) PARAMS[it.id] = it;
-const DEFAULTS = Object.fromEntries(Object.values(PARAMS).map(it => [it.id, it.v]));
-
-const PRESETS = {
-  'Beetle 1.5 kg — Ø64 × 18': {},
-  'Antweight 150 g — Ø35 × 10': {tireD: 35, width: 10, rimD: 25, rimT: 5, webT: 3, lightN: 0, hubD: 8, hubW: 10, boreS: 3, keyN: 8, keyNeck: 1.4, keyBulb: 2.2, keyDepth: 2.4, radN: 8, radRows: 1, radD: 1.6, radDp: 2, wall: 8, baseT: 3, lidT: 3, lipH: 2, pourD: 3.5, ventD: 1.2, edgeChamfer: .5},
-  'Hobby 1.36 kg — Ø76 × 25': {tireD: 76, width: 25, rimD: 56, rimT: 9, webT: 5, lightN: 6, lightD: 8, hubD: 16, hubW: 25, boreType: 'Redondo', boreS: 8, keyN: 12, keyNeck: 2.5, keyBulb: 4.5, keyDepth: 5, radN: 12, radD: 3, radDp: 4, wall: 12, baseT: 5, lidT: 5, boltSize: 'M4', pourD: 6, edgeChamfer: 1},
-};
-const TREAD_PRESETS = {'Liso': {}, 'Ranhuras axiais': {treadN: 16, treadW: 2.5, treadDp: 1.5}, 'Diagonais': {treadN: 14, treadW: 2.5, treadDp: 1.5, treadAngle: 30}, 'Em V (chevron)': {treadN: 12, treadW: 2.5, treadDp: 1.8, treadAngle: 35}, 'Circunferenciais': {treadCircN: 2, treadW: 2, treadDp: 1.2}, 'Blocos': {treadN: 14, treadCircN: 1, treadW: 2.5, treadDp: 1.8}};
-
-const CALC = GEOM(window.jscadModeling || null);
 const STORE_KEY = 'roda-molde-params-v1';
+const QS = new URLSearchParams(location.search);
+const EMBEDDED = window.parent !== window;
 let P = Object.assign({}, DEFAULTS);
-try { const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (s) for (const k in s) if (k in PARAMS) P[k] = s[k]; } catch (e) {}
+if (!EMBEDDED && !QS.has('preset')) {
+  try { const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (s) P = RWM.normalize(s); } catch (e) {}
+}
+if ([...QS.keys()].some(k => k === 'preset' || k in PARAMS)) P = RWM.normalize(Object.fromEntries(QS), P);
+const UI = (QS.get('ui') || 'full').toLowerCase();
+if (UI === 'viewer' || UI === 'compact') document.body.classList.add('ui-' + UI);
+if (EMBEDDED) $('credit').hidden = false;
+function save() { if (EMBEDDED) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(P)); } catch (e) {} }
+function $(id) { return document.getElementById(id); }
 
 /* =====================================================================================
-   UI DE PARÂMETROS
+   FORMULÁRIO
    ===================================================================================== */
-const $ = id => document.getElementById(id);
 const inputs = {};
 let activeTab = 0;
-
 function renderTabs() {
   const tabs = $('tabs'); tabs.textContent = '';
   TABS.forEach(([name], i) => {
@@ -619,7 +201,7 @@ function buildForm() {
         if (it.kind === 'bool') {
           row.classList.add('wide');
           const lab = document.createElement('label'); lab.className = 'sw';
-          const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = !!P[it.id];
+          const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = id;
           cb.onchange = () => setParam(it.id, cb.checked);
           lab.appendChild(cb); lab.appendChild(document.createTextNode(it.label)); row.appendChild(lab); inputs[it.id] = cb;
         } else {
@@ -628,10 +210,10 @@ function buildForm() {
           if (it.kind === 'list') {
             el = document.createElement('select'); el.id = id;
             for (const o of it.opts) { const op = document.createElement('option'); op.value = o; op.textContent = o; el.appendChild(op); }
-            el.value = P[it.id]; el.onchange = () => setParam(it.id, el.value); row.appendChild(el);
+            el.onchange = () => setParam(it.id, el.value); row.appendChild(el);
           } else {
             const wrap = document.createElement('div'); wrap.className = 'unit'; wrap.dataset.unit = it.kind === 'len' ? 'mm' : '';
-            el = document.createElement('input'); el.type = 'number'; el.id = id; el.value = P[it.id];
+            el = document.createElement('input'); el.type = 'number'; el.id = id;
             el.step = it.kind === 'len' ? it.step : 1;
             if (it.kind === 'int') { el.min = it.lo; el.max = it.hi; } else el.min = 0;
             el.oninput = () => { const v = it.kind === 'int' ? parseInt(el.value, 10) : parseFloat(el.value); if (!isNaN(v)) setParam(it.id, v); };
@@ -654,14 +236,14 @@ function writeForm() {
 }
 function show(ids, cond) { for (const id of ids) { const r = document.querySelector(`.row[data-id="${id}"]`); if (r) r.hidden = !cond; } }
 function updateVisibility() {
-  const st = P.rimStyle, tt = P.treadType;
+  const st = P.rimStyle, tt = P.treadType, G = CALC;
   show(['crownDrop'], P.profile === 'Arredondado (mota)');
   show(['treadW', 'treadDp'], tt !== 'Liso');
-  show(['treadN'], CALC.TREAD_AROUND.includes(tt));
-  show(['treadCircN'], CALC.TREAD_CIRC.includes(tt));
-  show(['treadAngle'], CALC.TREAD_ANGLED.includes(tt));
+  show(['treadN'], G.TREAD_AROUND.includes(tt));
+  show(['treadCircN'], G.TREAD_CIRC.includes(tt));
+  show(['treadAngle'], G.TREAD_ANGLED.includes(tt));
   show(['lightN'], st === RIM_STYLES[0]); show(['lightD'], st === RIM_STYLES[0] && P.lightN > 0);
-  show(['spokeN', 'spokeW'], CALC.SPOKES.includes(st)); show(['spokeSweep'], st === 'Raios inclinados');
+  show(['spokeN', 'spokeW'], G.SPOKES.includes(st)); show(['spokeSweep'], st === 'Raios inclinados');
   show(['hubW', 'setScrew'], st !== 'Flange para motor'); show(['setScrewSize'], st !== 'Flange para motor' && P.setScrew);
   show(['flatD'], P.boreType === 'D (com plano)');
   show(['keyNeck', 'keyBulb', 'keyDepth', 'keyVents'], P.keyN > 0);
@@ -674,15 +256,18 @@ function setParam(id, v) {
   if (id === 'treadType') { Object.assign(P, TREAD_PRESETS[v] || {}); if (v !== 'Liso' && v !== 'Ranhuras axiais') P.split = true; writeForm(); }
   if (id === 'profile' && v === 'Arredondado (mota)') { P.split = true; writeForm(); }
   $('preset').value = '';
-  updateVisibility();
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(P)); } catch (e) {}
-  scheduleBuild();
+  updateVisibility(); save(); scheduleBuild();
+}
+/** Aplica vários valores de uma vez (URL, site anfitrião). replace = parte dos valores por defeito. */
+function applyParams(obj, replace) {
+  P = RWM.normalize(obj || {}, replace ? DEFAULTS : P);
+  writeForm(); $('preset').value = ''; save(); scheduleBuild();
 }
 function initPresets() {
   const sel = $('preset');
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Personalizado'; sel.appendChild(o0);
   for (const name in PRESETS) { const o = document.createElement('option'); o.value = name; o.textContent = name; sel.appendChild(o); }
-  sel.onchange = () => { if (!sel.value) return; P = Object.assign({}, DEFAULTS, PRESETS[sel.value]); const keep = sel.value; writeForm(); sel.value = keep; try { localStorage.setItem(STORE_KEY, JSON.stringify(P)); } catch (e) {} scheduleBuild(); };
+  sel.onchange = () => { if (!sel.value) return; const keep = sel.value; P = Object.assign({}, DEFAULTS, PRESETS[keep]); writeForm(); sel.value = keep; save(); scheduleBuild(); };
 }
 
 /* =====================================================================================
@@ -690,7 +275,7 @@ function initPresets() {
    ===================================================================================== */
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const viewerEl = $('viewer');
-const renderer = new THREE.WebGLRenderer({antialias: true});
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.localClippingEnabled = true;
 viewerEl.insertBefore(renderer.domElement, viewerEl.firstChild);
@@ -706,18 +291,16 @@ const model = new THREE.Group(); model.rotation.x = -Math.PI / 2; scene.add(mode
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);   // corte pelo plano XZ do modelo (Y=0)
 
 const PART_STYLE = {
-  rim: {label: 'Jante', color: 0x2f6db3},
-  tire: {label: 'Pneu', color: 0xf08a3a},
-  base: {label: 'Base', color: 0x8f9aa6, mold: true},
-  ringA: {label: 'Anel', color: 0x8f9aa6, mold: true},
-  ringB: {label: 'Anel', color: 0x8f9aa6, mold: true},
-  lid: {label: 'Tampa', color: 0x8f9aa6, mold: true},
-  hwTop: {label: 'Fixação', color: 0x9aa0a6, metal: true},
-  hwBot: {label: 'Fixação', color: 0x9aa0a6, metal: true},
+  rim: {color: 0x2f6db3}, tire: {color: 0xf08a3a},
+  base: {color: 0x8f9aa6, mold: true}, ringA: {color: 0x8f9aa6, mold: true}, ringB: {color: 0x8f9aa6, mold: true}, lid: {color: 0x8f9aa6, mold: true},
+  hwTop: {color: 0x9aa0a6, metal: true}, hwBot: {color: 0x9aa0a6, metal: true},
 };
 const VIS = {rim: true, tire: true, mold: true, hw: true, explode: false, cut: false};
+for (const k of Object.keys(VIS)) if (QS.has('show_' + k)) VIS[k] = /^(1|true|sim|on)$/i.test(QS.get('show_' + k));
+if (QS.has('explode')) VIS.explode = /^(1|true|sim|on)$/i.test(QS.get('explode'));
+if (QS.has('cut')) VIS.cut = /^(1|true|sim|on)$/i.test(QS.get('cut'));
 const meshes = {};
-let lastParts = null, lastP = null;
+let lastParts = null, lastP = null, lastSummary = null, lastErrors = [];
 
 function materialFor(key) {
   const s = PART_STYLE[key];
@@ -725,12 +308,13 @@ function materialFor(key) {
   return new THREE.MeshStandardMaterial({
     color: metalRim ? 0xb8bec6 : s.color, metalness: (s.metal || metalRim) ? .75 : .05, roughness: (s.metal || metalRim) ? .35 : .6,
     transparent: !!s.mold, opacity: s.mold ? .32 : 1, depthWrite: !s.mold, side: THREE.DoubleSide,
-    clippingPlanes: VIS.cut ? [clipPlane] : [], flatShading: false,
+    clippingPlanes: VIS.cut ? [clipPlane] : [],
   });
 }
 function showParts(parts) {
   for (const k in meshes) { model.remove(meshes[k]); meshes[k].geometry.dispose(); meshes[k].material.dispose(); delete meshes[k]; }
   for (const part of parts) {
+    if (!PART_STYLE[part.key]) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(part.pos, 3));
     g.computeVertexNormals();
@@ -740,32 +324,30 @@ function showParts(parts) {
   }
   applyVisibility();
 }
+const chipEls = {};
 function applyVisibility() {
-  const W = (lastP || P).width, dz = W / 2 + P.lipH + 20, Rm = (lastP || P).tireD / 2 + P.wall;
+  const p = lastP || P, W = p.width, dz = W / 2 + p.lipH + 20, Rm = p.tireD / 2 + p.wall;
   const off = {base: [0, 0, -dz], lid: [0, 0, dz], ringA: [0, Rm * .6, 0], ringB: [0, -Rm * .6, 0], hwTop: [0, 0, dz + 30], hwBot: [0, 0, -dz - 8]};
   for (const k in meshes) {
     const s = PART_STYLE[k], m = meshes[k];
     m.visible = s.mold ? VIS.mold : (k === 'rim' ? VIS.rim : k === 'tire' ? VIS.tire : VIS.hw);
-    const o = VIS.explode && off[k] ? off[k] : [0, 0, 0];
-    if (k === 'ringA' && !P.split) { o[0] = 0; o[1] = 0; o[2] = 0; }
+    let o = VIS.explode && off[k] ? off[k] : [0, 0, 0];
+    if (k === 'ringA' && !p.split) o = [0, 0, 0];
     m.position.set(o[0], o[1], o[2]);
     m.material.clippingPlanes = VIS.cut ? [clipPlane] : [];
     m.material.needsUpdate = true;
   }
+  for (const k in chipEls) chipEls[k].setAttribute('aria-pressed', String(VIS[k]));
 }
 function buildToolbar() {
   const tb = $('toolbar');
-  const chips = [
-    ['rim', 'Jante', '#2f6db3'], ['tire', 'Pneu', '#f08a3a'], ['mold', 'Molde', '#8f9aa6'], ['hw', 'Fixação', '#9aa0a6'],
-    ['explode', 'Explodir'], ['cut', 'Corte'],
-  ];
+  const chips = [['rim', 'Jante', '#2f6db3'], ['tire', 'Pneu', '#f08a3a'], ['mold', 'Molde', '#8f9aa6'], ['hw', 'Fixação', '#9aa0a6'], ['explode', 'Explodir'], ['cut', 'Corte']];
   for (const [k, label, color] of chips) {
     const b = document.createElement('button'); b.className = 'chip'; b.type = 'button';
-    b.setAttribute('aria-pressed', String(VIS[k]));
     if (color) { const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = color; b.appendChild(dot); }
     b.appendChild(document.createTextNode(label));
-    b.onclick = () => { VIS[k] = !VIS[k]; b.setAttribute('aria-pressed', String(VIS[k])); applyVisibility(); };
-    tb.appendChild(b);
+    b.onclick = () => { VIS[k] = !VIS[k]; applyVisibility(); };
+    chipEls[k] = b; tb.appendChild(b);
   }
   const rv = document.createElement('button'); rv.className = 'chip'; rv.type = 'button'; rv.textContent = 'Repor vista';
   rv.onclick = () => { camera.position.set(140, 110, 160); controls.target.set(0, 0, 0); fitView(); };
@@ -789,67 +371,30 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setB
 (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
 
 /* =====================================================================================
-   WORKER DE GEOMETRIA
+   GERAÇÃO (via núcleo, num worker)
    ===================================================================================== */
-let worker = null, jobId = 0, running = false, pending = false, pendingResolve = [];
-function makeWorker() {
-  try {
-    const src = `importScripts(${JSON.stringify(JSCAD_URL)});
-const G = (${GEOM.toString()})(self.jscadModeling);
-onmessage = e => {
-  const {id, p, hq} = e.data;
-  try {
-    const t0 = Date.now();
-    const parts = G.build(p, hq).map(x => ({key: x.key, name: x.name, volume: x.volume, pos: G.toTriangles(x.polys)}));
-    postMessage({id, parts, ms: Date.now() - t0}, parts.map(x => x.pos.buffer));
-  } catch (err) { postMessage({id, error: String(err && err.stack || err)}); }
-};`;
-    const w = new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'})));
-    return w;
-  } catch (e) { return null; }
-}
-function runBuild(p, hq) {
-  return new Promise((resolve, reject) => {
-    const id = ++jobId;
-    if (!worker) worker = makeWorker();
-    if (worker) {
-      let done = false;
-      const onMsg = e => { if (e.data.id !== id) return; done = true; worker.removeEventListener('message', onMsg); e.data.error ? reject(new Error(e.data.error)) : resolve(e.data); };
-      worker.addEventListener('message', onMsg);
-      worker.onerror = ev => { if (done) return; done = true; worker = false; runLocal(); };
-      worker.postMessage({id, p, hq});
-    } else runLocal();
-    function runLocal() {
-      setTimeout(() => {
-        try {
-          if (!window.jscadModeling) throw new Error('A biblioteca de geometria (JSCAD) não carregou.');
-          const G = GEOM(window.jscadModeling), t0 = Date.now();
-          const parts = G.build(p, hq).map(x => ({key: x.key, name: x.name, volume: x.volume, pos: G.toTriangles(x.polys)}));
-          resolve({parts, ms: Date.now() - t0});
-        } catch (err) { reject(err); }
-      }, 20);
-    }
-  });
-}
-let buildTimer = null;
+let running = false, pending = false, buildTimer = null;
 function scheduleBuild() { clearTimeout(buildTimer); buildTimer = setTimeout(doBuild, 350); }
 async function doBuild() {
-  const errs = CALC.check(P);
+  const errs = RWM.validate(P);
+  lastErrors = errs;
   renderSummary(errs, null);
-  $('btnZip').disabled = errs.length > 0;
-  if (errs.length) { setBusy(false, 'corrige os parâmetros'); return; }
+  $('btnZip').disabled = $('btnHub').disabled = errs.length > 0;
+  if (errs.length) { setBusy(false, 'corrige os parâmetros'); notify('change'); return; }
   if (running) { pending = true; return; }
   running = true; setBusy(true, 'a calcular…');
   const snap = Object.assign({}, P);
   try {
-    const res = await runBuild(snap, false);
-    lastParts = res.parts; lastP = snap;
+    const res = await RWM.build(snap, {quality: 'preview'});
+    lastParts = res.parts; lastP = res.params; lastSummary = res.summary;
     showParts(res.parts);
     renderSummary([], res.parts);
     setBusy(false, `pronto em ${(res.ms / 1000).toFixed(1)} s`);
+    notify('change'); notify('built', {ms: res.ms});
   } catch (err) {
     setBusy(false, 'erro');
     renderSummary(['Erro a gerar a geometria: ' + (err.message || err)], null);
+    notify('error', {message: String(err.message || err)});
   }
   running = false;
   if (pending) { pending = false; doBuild(); }
@@ -859,113 +404,39 @@ function setBusy(on, txt) { const b = $('busy'); b.classList.toggle('on', on); b
 /* =====================================================================================
    RESUMO E LISTA DE MATERIAL
    ===================================================================================== */
-function fmt(v, n = 1) { return Number(v).toFixed(n).replace('.', ','); }
-function li(list, text, cls) { const el = document.createElement('li'); el.textContent = text; if (cls) el.className = cls; list.appendChild(el); }
+function fmt(v, n = 1) { return v == null ? '…' : Number(v).toFixed(n).replace('.', ','); }
+function li(list, text) { const el = document.createElement('li'); el.textContent = text; list.appendChild(el); }
 function renderSummary(errs, parts) {
   const st = $('status'), ul = $('errs'), kv = $('kv'), bom = $('bom');
   ul.textContent = ''; kv.textContent = ''; bom.textContent = '';
   if (errs.length) { st.textContent = 'Corrige antes de gerar:'; st.className = 'status err'; errs.forEach(e => li(ul, e)); return; }
   st.textContent = parts ? 'Tudo pronto.' : 'A calcular…'; st.className = 'status ok';
-  const d = CALC.derived(P), bp = CALC.boltPlan(P, d);
-  const vol = parts ? parts.find(x => x.key === 'tire').volume : null;
-  const rimV = parts ? parts.find(x => x.key === 'rim').volume : null;
-  const moldV = parts ? parts.filter(x => ['base', 'ringA', 'ringB', 'lid'].includes(x.key)).reduce((a, x) => a + x.volume, 0) : null;
-  const dens = {PLA: 1.24, PETG: 1.27, ABS: 1.04, 'Nylon (PA)': 1.14, TPU: 1.21};
+  const s = RWM.summary(P, parts);
   const rows = [
-    ['Silicone', `${fmt(d.gap)} mm de espessura`],
-    ['Volume de silicone', vol ? `${fmt(vol)} mL (~${fmt(vol * 1.1, 0)} g)` : '…'],
-    ['Preparar', vol ? `~${fmt(vol * 1.2, 0)} mL` : '…'],
-    ['Perfil', d.moto ? `mota (Ø${fmt(2 * d.Rt, 0)} → Ø${fmt(2 * d.Re, 0)})` : 'plano'],
-    ['Jante', rimV ? `${fmt(rimV * RIM_MATS[P.rimMat], 0)} g em ${P.rimMat}` : '…'],
-    ['Roda completa', rimV && vol ? `~${fmt(rimV * RIM_MATS[P.rimMat] + vol * 1.1, 0)} g` : '…'],
-    ['Molde', `Ø${fmt(2 * d.Rm, 0)} × ${fmt(P.width + 2 * P.lipH + P.baseT + P.lidT, 0)} mm`],
-    ['Filamento do molde', moldV ? `~${fmt(moldV * dens[P.moldMat] * .45, 0)} g de ${P.moldMat}` : '…'],
+    ['Silicone', `${fmt(s.siliconeThicknessMm)} mm de espessura`],
+    ['Volume de silicone', s.siliconeVolumeMl ? `${fmt(s.siliconeVolumeMl)} mL (~${fmt(s.siliconeMassG, 0)} g)` : '…'],
+    ['Preparar', s.siliconePrepareMl ? `~${fmt(s.siliconePrepareMl, 0)} mL` : '…'],
+    ['Perfil', s.profile.type === 'mota' ? `mota (Ø${fmt(s.profile.centerDiameterMm, 0)} → Ø${fmt(s.profile.edgeDiameterMm, 0)})` : 'plano'],
+    ['Jante', s.rim.massG ? `${fmt(s.rim.massG, 0)} g em ${s.rim.material}` : '…'],
+    ['Roda completa', s.wheelMassG ? `~${fmt(s.wheelMassG, 0)} g` : '…'],
+    ['Molde', `Ø${fmt(s.mold.diameterMm, 0)} × ${fmt(s.mold.heightMm, 0)} mm`],
+    ['Filamento do molde', s.mold.filamentG ? `~${fmt(s.mold.filamentG, 0)} g de ${s.mold.material}` : '…'],
   ];
+  if (s.staggerDeg != null) rows.push(['Filas', s.staggerDeg > 0 ? `desencontradas ${fmt(s.staggerDeg, 0)}°` : 'sem espaço p/ desencontrar']);
   for (const [k, v] of rows) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; kv.append(dt, dd); }
-  if (P.radStagger && P.radRows > 1 && P.radN > 0) {
-    const dl = CALC.staggerDelta(P);
-    const dt = document.createElement('dt'); dt.textContent = 'Filas'; const dd = document.createElement('dd');
-    dd.textContent = dl > 0 ? `desencontradas ${fmt(2 * dl * 180 / Math.PI, 0)}°` : 'sem espaço p/ desencontrar'; if (!(dl > 0)) dd.className = 'warn'; kv.append(dt, dd);
-  }
-  li(bom, `Jante em ${P.rimMat}${METALS.includes(P.rimMat) ? ' (maquinada)' : ' (impressa)'}`);
-  li(bom, `Silicone de moldagem Shore 20–30A: ${vol ? '~' + fmt(vol * 1.2 * 1.1, 0) + ' g' : '…'}`);
-  li(bom, `Molde impresso em ${P.moldMat}: base, ${P.split ? '2 metades do anel' : 'anel'}, tampa`);
-  if (bp.n > 0 && bp.length) {
-    li(bom, `${bp.n} × parafuso ${bp.size} × ${bp.length} mm (DIN 912)`);
-    li(bom, `${bp.nuts} × porca ${bp.size} (DIN 934)${P.nutTrap ? ' — embutidas na base' : ''}`);
-    li(bom, `${bp.washers} × anilha ${bp.size} (DIN 125)`);
-  }
-  if (P.setScrew && P.rimStyle !== 'Flange para motor') li(bom, `1 × parafuso de aperto ${P.setScrewSize} (grub screw)`);
-  if (P.hubBoltN > 0) li(bom, `${P.hubBoltN} × parafuso para fixar a jante (furos Ø${fmt(P.hubBoltD)})`);
-  li(bom, 'Desmoldante (vaselina ou spray) para o molde');
+  s.bom.forEach(t => li(bom, t));
 }
 
 /* =====================================================================================
-   EXPORTAÇÃO: STL binário + ZIP (sem compressão) + JSON para o add-in
+   EXPORTAÇÃO
    ===================================================================================== */
-function stlBinary(name, pos) {
-  const n = pos.length / 9, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
-  const head = ('Roda+Molde ' + name).slice(0, 79);
-  for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i) & 0x7f);
-  dv.setUint32(80, n, true);
-  let o = 84;
-  for (let t = 0; t < n; t++) {
-    const i = t * 9;
-    const ax = pos[i + 3] - pos[i], ay = pos[i + 4] - pos[i + 1], az = pos[i + 5] - pos[i + 2];
-    const bx = pos[i + 6] - pos[i], by = pos[i + 7] - pos[i + 1], bz = pos[i + 8] - pos[i + 2];
-    let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1;
-    dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true); o += 12;
-    for (let k = 0; k < 9; k++) { dv.setFloat32(o, pos[i + k], true); o += 4; }
-    dv.setUint16(o, 0, true); o += 2;
-  }
-  return new Uint8Array(buf);
-}
-const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
-function zip(files) {
-  const enc = new TextEncoder(), chunks = [], central = []; let offset = 0;
-  for (const f of files) {
-    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
-    const h = new DataView(new ArrayBuffer(30));
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
-    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
-    chunks.push(new Uint8Array(h.buffer), name, data);
-    const c = new DataView(new ArrayBuffer(46));
-    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
-    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
-    central.push(new Uint8Array(c.buffer), name);
-    offset += 30 + name.length + data.length;
-  }
-  const cdSize = central.reduce((a, x) => a + x.length, 0);
-  const e = new DataView(new ArrayBuffer(22));
-  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
-  return new Blob([...chunks, ...central, new Uint8Array(e.buffer)], {type: 'application/zip'});
-}
-function addinJson(p) {
-  const out = Object.assign({}, p);
-  return JSON.stringify(out, null, 2);
-}
-function readme(p, parts) {
-  const d = CALC.derived(p), bp = CALC.boltPlan(p, d), vol = parts.find(x => x.key === 'tire').volume;
-  return [
-    `Roda Ø${p.tireD} × ${p.width} mm, jante Ø${p.rimD} (${p.rimStyle}, ${p.rimMat})`, '',
-    'Ficheiros (mm, eixo Z = eixo da roda):',
-    '  Jante.stl            - jante' + (METALS.includes(p.rimMat) ? ' (para maquinar ou imprimir protótipo)' : ''),
-    '  Molde_Base.stl       - base com ressalto e pino central',
-    p.split ? '  Molde_Anel_A/B.stl   - as duas metades do anel' : '  Molde_Anel.stl       - anel',
-    '  Molde_Tampa.stl      - tampa com funis de vazamento e respiros (imprime virada ao contrário)',
-    '  Pneu_referencia.stl  - forma do silicone (não é para imprimir)',
-    '  parametros_addin.json - copia para AddIns/RobotWheelMold/last_settings.json para abrir o add-in com estes valores', '',
-    `Silicone: ${vol.toFixed(1)} mL (~${(vol * 1.1).toFixed(0)} g). Prepara ~${(vol * 1.2).toFixed(0)} mL.`,
-    bp.n && bp.length ? `Parafusos: ${bp.n} x ${bp.size} x ${bp.length} mm (DIN 912) + ${bp.nuts} porcas + ${bp.washers} anilhas.` : 'Sem parafusos de fecho.',
-    '', 'Montagem: base -> jante no pino -> anel -> tampa -> parafusos. Desmoldante no molde, nunca na jante.',
-    'Vaza devagar por um funil até o silicone sair pelos respiros.',
-  ].join('\r\n');
-}
+const CAP_EXT = ['zip', 'json', 'txt'];    // formatos que o visualizador do claude.ai aceita entregar (STL vai dentro de .zip)
 async function saveFile(filename, blob) {
   let downloads = null;
   try { downloads = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { downloads = null; }
   if (downloads) {
+    const ext = filename.split('.').pop().toLowerCase();
+    if (!CAP_EXT.includes(ext)) { const data = new Uint8Array(await blob.arrayBuffer()); blob = X.zip([{name: filename, data}]); filename = filename.replace(/\.[^.]+$/, '') + '.zip'; }
     try { await downloads.save({filename, data: blob}); return 'saved'; }
     catch (err) { if (err && err.code === 'declined') return 'declined'; throw err; }
   }
@@ -973,32 +444,67 @@ async function saveFile(filename, blob) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   return 'saved';
 }
-$('btnZip').onclick = async () => {
+async function downloadZip() {
   const btn = $('btnZip'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'A gerar em alta qualidade…';
   try {
-    const snap = Object.assign({}, P);
-    const res = await runBuild(snap, true);
-    const names = {rim: 'Jante', base: 'Molde_Base', ringA: snap.split ? 'Molde_Anel_A' : 'Molde_Anel', ringB: 'Molde_Anel_B', lid: 'Molde_Tampa', tire: 'Pneu_referencia'};
-    const files = res.parts.filter(x => names[x.key]).map(x => ({name: names[x.key] + '.stl', data: stlBinary(names[x.key], x.pos)}));
-    files.push({name: 'parametros_addin.json', data: addinJson(snap)});
-    files.push({name: 'LEIA-ME.txt', data: readme(snap, res.parts)});
-    const r = await saveFile(`roda-molde-${snap.tireD}x${snap.width}.zip`, zip(files));
-    $('exportNote').textContent = r === 'declined' ? 'Descarga cancelada.' : 'Ficheiro .zip entregue ao navegador.';
-  } catch (err) {
-    $('exportNote').textContent = 'Não foi possível exportar: ' + (err.message || err.code || err);
-  }
-  btn.textContent = old; btn.disabled = CALC.check(P).length > 0;
-};
+    const r = await RWM.exportZip(P);
+    const st = await saveFile(r.filename, r.blob);
+    $('exportNote').textContent = st === 'declined' ? 'Descarga cancelada.' : `${r.filename} entregue ao navegador.`;
+    notify('exported', {filename: r.filename});
+  } catch (err) { $('exportNote').textContent = 'Não foi possível exportar: ' + (err.message || err.code || err); }
+  btn.textContent = old; btn.disabled = lastErrors.length > 0;
+}
+async function downloadHubTest() {
+  const btn = $('btnHub'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'A gerar o cubo…';
+  try {
+    const r = await RWM.exportHubTest(P);
+    const st = await saveFile(r.filename, r.blob);
+    $('exportNote').textContent = st === 'declined' ? 'Descarga cancelada.'
+      : `${r.filename} entregue ao navegador. Imprime com as mesmas definições da jante e experimenta no eixo; se ficar apertado, aumenta a "Folga no furo".`;
+    notify('exported', {filename: r.filename});
+  } catch (err) { $('exportNote').textContent = 'Não foi possível exportar: ' + (err.message || err.code || err); }
+  btn.textContent = old; btn.disabled = lastErrors.length > 0;
+}
+$('btnZip').onclick = downloadZip;
+$('btnHub').onclick = downloadHubTest;
 $('btnJson').onclick = async () => {
   try {
-    const r = await saveFile('last_settings.json', new Blob([addinJson(P)], {type: 'application/json'}));
-    $('exportNote').textContent = r === 'declined' ? 'Descarga cancelada.' : 'Guarda-o em AddIns/RobotWheelMold/ (substitui o last_settings.json) para abrir o add-in com estes valores.';
+    const st = await saveFile('last_settings.json', new Blob([RWM.addinJson(P)], {type: 'application/json'}));
+    $('exportNote').textContent = st === 'declined' ? 'Descarga cancelada.' : 'Guarda-o em AddIns/RobotWheelMold/ (substitui o last_settings.json) para abrir o add-in com estes valores.';
   } catch (err) { $('exportNote').textContent = 'Não foi possível exportar: ' + (err.message || err.code || err); }
 };
 
+/* =====================================================================================
+   API PARA SITES ANFITRIÕES (iframe + postMessage)
+   Mensagens recebidas: {rwm: 'setParams', params, replace?} · {rwm: 'getState', id} · {rwm: 'setView', view}
+                        {rwm: 'download', what: 'zip' | 'hubTest' | 'json'} · {rwm: 'resetView'}
+   Mensagens enviadas:  {rwm: 'ready'} · {rwm: 'change'} · {rwm: 'built', ms} · {rwm: 'error', message}
+                        {rwm: 'exported', filename} · {rwm: 'state', id}   (todas levam params, errors e summary)
+   ===================================================================================== */
+function state() { return {version: RWM.version, params: Object.assign({}, P), errors: lastErrors.slice(), summary: lastSummary, view: Object.assign({}, VIS)}; }
+function notify(type, extra) {
+  if (!EMBEDDED) return;
+  try { window.parent.postMessage(Object.assign({rwm: type}, state(), extra || {}), '*'); } catch (e) {}
+}
+window.addEventListener('message', ev => {
+  const m = ev.data;
+  if (!m || typeof m !== 'object' || typeof m.rwm !== 'string') return;
+  const reply = (type, extra) => { try { ev.source && ev.source.postMessage(Object.assign({rwm: type, id: m.id}, state(), extra || {}), ev.origin === 'null' ? '*' : ev.origin); } catch (e) {} };
+  switch (m.rwm) {
+    case 'setParams': applyParams(m.params, !!m.replace); reply('ack'); break;
+    case 'getState': reply('state'); break;
+    case 'setView': if (m.view) { for (const k in m.view) if (k in VIS) VIS[k] = !!m.view[k]; applyVisibility(); } reply('ack'); break;
+    case 'resetView': camera.position.set(140, 110, 160); controls.target.set(0, 0, 0); fitView(); reply('ack'); break;
+    case 'download':
+      if (m.what === 'hubTest') downloadHubTest(); else if (m.what === 'json') $('btnJson').click(); else downloadZip();
+      reply('ack'); break;
+  }
+});
+
 /* ===================================================================================== */
-renderTabs(); buildForm(); showTab(); initPresets(); buildToolbar(); updateVisibility(); setBg(); resize(); fitView();
+renderTabs(); buildForm(); showTab(); initPresets(); buildToolbar(); writeForm(); setBg(); resize(); fitView(); applyVisibility();
+if (QS.get('preset')) { const name = RWM.presets()[QS.get('preset')] || QS.get('preset'); if (PRESETS[name]) $('preset').value = name; }
 setTimeout(() => { resize(); fitView(); }, 300);   // depois de o layout assentar
-if (!window.THREE || !window.jscadModeling) setBusy(false, 'bibliotecas por carregar…');
+notify('ready');
 doBuild();
 </script>
