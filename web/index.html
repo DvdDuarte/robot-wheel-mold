@@ -35,6 +35,7 @@
   --field: #222b35; --viewer: #0d1217; color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--f-body);
@@ -772,7 +773,7 @@ function buildToolbar() {
 }
 function fitView() {
   const R = P.tireD / 2 + P.wall;
-  const dist = R * 3.6;
+  const dist = R * 3.6 / Math.min(1, Math.max(.45, camera.aspect));   // ecrãs estreitos: afasta a câmara
   const dir = camera.position.clone().sub(controls.target).normalize();
   camera.position.copy(controls.target.clone().add(dir.multiplyScalar(dist)));
   camera.near = dist / 50; camera.far = dist * 20; camera.updateProjectionMatrix();
@@ -997,6 +998,7 @@ $('btnJson').onclick = async () => {
 
 /* ===================================================================================== */
 renderTabs(); buildForm(); showTab(); initPresets(); buildToolbar(); updateVisibility(); setBg(); resize(); fitView();
+setTimeout(() => { resize(); fitView(); }, 300);   // depois de o layout assentar
 if (!window.THREE || !window.jscadModeling) setBusy(false, 'bibliotecas por carregar…');
 doBuild();
 </script>
