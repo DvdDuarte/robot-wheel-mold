@@ -133,85 +133,123 @@ function GEOM(J) {
   }
   const radHoles = p => radLayout(p, staggerDelta(p));
 
-  function check(p) {
+  /**
+   * Validação detalhada: [{message, fields: [ids dos parâmetros envolvidos], hint: 'valores que resolvem'}].
+   * check(p) devolve só o texto (mensagem + sugestão).
+   */
+  function checkDetailed(p) {
     const e = [], d = derived(p);
-    for (const [k, lab] of [['tireD', 'Ø do pneu'], ['width', 'largura'], ['rimD', 'Ø da jante'], ['rimT', 'espessura do aro'],
-      ['webT', 'espessura do disco'], ['hubD', 'Ø do cubo'], ['hubW', 'largura do cubo'], ['boreS', 'Ø do eixo'],
-      ['wall', 'parede do anel'], ['baseT', 'base'], ['lidT', 'tampa'], ['lipH', 'ressalto'], ['pourD', 'furo de vazamento']]) {
-      if (!(p[k] > 0)) e.push(`"${lab}" tem de ser maior que zero.`);
-    }
+    const E = (message, fields, hint) => e.push({message, fields: fields || [], hint: hint || ''});
+    const f1 = v => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
+    const down = v => Math.floor(v * 2) / 2, up = v => Math.ceil(v * 2) / 2;     // arredonda a 0.5 mm
+    const LBL = {tireD: 'Ø do pneu', width: 'largura', rimD: 'Ø da jante', rimT: 'espessura do aro', webT: 'espessura do disco',
+      hubD: 'Ø do cubo', hubW: 'largura do cubo', boreS: 'Ø do eixo', wall: 'parede do anel', baseT: 'base', lidT: 'tampa',
+      lipH: 'ressalto', pourD: 'furo de vazamento'};
+    for (const k of Object.keys(LBL)) if (!(p[k] > 0)) E(`"${LBL[k]}" tem de ser maior que zero.`, [k]);
     if (e.length) return e;
-    if (d.gap < 1) e.push('A jante tem de ter pelo menos 2 mm de diâmetro a menos que o pneu.');
+
+    if (d.gap < 1) E('A jante tem de ter pelo menos 2 mm de diâmetro a menos que o pneu.', ['rimD', 'tireD'], `Ø da jante ≤ ${f1(down(p.tireD - 2))} mm.`);
     if (p.profile === 'Arredondado (mota)') {
-      if (p.crownDrop <= 0) e.push('Perfil de mota: a redução nas bordas tem de ser > 0.');
-      else if (p.crownDrop > p.width / 2) e.push(`Perfil de mota: a redução nas bordas não pode passar de ${(p.width / 2).toFixed(1)} mm.`);
-      else if (d.Re - d.Rr < 1.5) e.push(`Perfil de mota: nas bordas ficam só ${(d.Re - d.Rr).toFixed(1)} mm de silicone.`);
-      if (!p.split) e.push('Com perfil de mota o anel do molde tem de ser em 2 metades.');
+      if (p.crownDrop <= 0) E('Perfil de mota: a redução nas bordas tem de ser > 0.', ['crownDrop']);
+      else if (p.crownDrop > p.width / 2) E(`Perfil de mota: a redução nas bordas não pode passar de ${f1(p.width / 2)} mm.`, ['crownDrop', 'width']);
+      else if (d.Re - d.Rr < 1.5) E(`Perfil de mota: nas bordas ficam só ${f1(d.Re - d.Rr)} mm de silicone.`, ['crownDrop', 'rimD', 'tireD'],
+        `Redução nas bordas ≤ ${f1(Math.max(0, down(d.gap - 1.5)))} mm, ou Ø da jante ≤ ${f1(down(2 * (d.Re - 1.5)))} mm.`);
+      if (!p.split) E('Com perfil de mota o anel do molde tem de ser em 2 metades.', ['split']);
     }
-    if (p.edgeChamfer < 0) e.push('O chanfro das bordas não pode ser negativo.');
-    else if (p.edgeChamfer > Math.min(p.width / 4, 3)) e.push(`Chanfro das bordas demasiado grande: máx. ${Math.min(p.width / 4, 3).toFixed(1)} mm.`);
+    const chMax = Math.min(p.width / 4, 3);
+    if (p.edgeChamfer < 0) E('O chanfro das bordas não pode ser negativo.', ['edgeChamfer']);
+    else if (p.edgeChamfer > chMax) E(`Chanfro das bordas demasiado grande: máx. ${f1(chMax)} mm.`, ['edgeChamfer']);
     if (p.keyN > 0) {
-      if (p.keyNeck <= 0 || p.keyBulb <= 0 || p.keyDepth <= 0) e.push('Rasgos: pescoço, Ø do fundo e profundidade têm de ser > 0.');
-      else if (p.keyBulb < p.keyNeck + .4) e.push('Rasgos: o fundo redondo tem de ser mais largo que o pescoço.');
-      if (d.keyReach > p.rimT - 1) e.push(`Rasgos demasiado fundos: com ${p.rimT} mm de aro, profundidade + Ø/2 ≤ ${(p.rimT - 1).toFixed(1)} mm.`);
-      if (2 * Math.PI * (d.Rr - p.keyDepth) / p.keyN < p.keyBulb + 1.5) e.push('Demasiados rasgos para este diâmetro.');
+      if (p.keyNeck <= 0 || p.keyBulb <= 0 || p.keyDepth <= 0) E('Rasgos: pescoço, Ø do fundo e profundidade têm de ser > 0.', ['keyNeck', 'keyBulb', 'keyDepth']);
+      else if (p.keyBulb < p.keyNeck + .4) E('Rasgos: o fundo redondo tem de ser mais largo que o pescoço.', ['keyBulb', 'keyNeck'], `Ø do fundo ≥ ${f1(p.keyNeck + .5)} mm.`);
+      if (d.keyReach > p.rimT - 1) E(`Rasgos demasiado fundos para ${f1(p.rimT)} mm de aro.`, ['keyDepth', 'keyBulb', 'rimT'],
+        `Profundidade ≤ ${f1(down(p.rimT - 1 - p.keyBulb / 2))} mm, ou espessura do aro ≥ ${f1(up(d.keyReach + 1))} mm.`);
+      if (2 * Math.PI * (d.Rr - p.keyDepth) / p.keyN < p.keyBulb + 1.5) E('Demasiados rasgos para este diâmetro.', ['keyN', 'keyBulb'],
+        `N.º de rasgos ≤ ${Math.floor(2 * Math.PI * (d.Rr - p.keyDepth) / (p.keyBulb + 1.5))}.`);
     }
     if (p.radN > 0) {
       const rows = Math.max(1, p.radRows);
-      if (p.radD <= 0 || p.radDp <= 0) e.push('Furos radiais: Ø e profundidade têm de ser > 0.');
-      else if (p.radDp > p.rimT - 1) e.push(`Furos radiais demasiado fundos: máx. ${(p.rimT - 1).toFixed(1)} mm.`);
-      else if (p.width / (rows + 1) < p.radD / 2 + .8) e.push('Furos radiais: demasiadas filas ou Ø grande demais para a largura.');
-      else if (holesClash(p, d, radHoles(p))) e.push('Os furos radiais tocam nos rasgos: muda o n.º de furos/rasgos, o Ø ou a profundidade.');
+      if (p.radD <= 0 || p.radDp <= 0) E('Furos radiais: Ø e profundidade têm de ser > 0.', ['radD', 'radDp']);
+      else if (p.radDp > p.rimT - 1) E('Furos radiais demasiado fundos.', ['radDp', 'rimT'], `Profundidade ≤ ${f1(p.rimT - 1)} mm.`);
+      else if (p.width / (rows + 1) < p.radD / 2 + .8) E('Furos radiais: demasiadas filas ou Ø grande demais para a largura.', ['radRows', 'radD'],
+        `N.º de filas ≤ ${Math.max(1, Math.floor(p.width / (p.radD / 2 + .8)) - 1)}.`);
+      else if (holesClash(p, d, radHoles(p))) E('Os furos radiais tocam nos rasgos.', ['radN', 'keyN', 'radD', 'radStagger'],
+        p.keyN > 0 ? `Usa o mesmo n.º de furos e de rasgos (${p.keyN}) ou um divisor dele, ou desliga "Desencontrar as filas".` : '');
     }
     if (p.treadType !== 'Liso') {
-      if (p.treadW <= 0 || p.treadDp <= 0) e.push('Piso: largura e profundidade das ranhuras têm de ser > 0.');
+      if (p.treadW <= 0 || p.treadDp <= 0) E('Piso: largura e profundidade das ranhuras têm de ser > 0.', ['treadW', 'treadDp']);
       if (TREAD_AROUND.includes(p.treadType)) {
         const w = TREAD_ANGLED.includes(p.treadType) ? p.treadW / Math.cos(rad(p.treadAngle)) : p.treadW;
-        if (p.treadN * w > .7 * Math.PI * p.tireD) e.push('Piso: demasiadas ranhuras para o perímetro do pneu.');
+        if (p.treadN * w > .7 * Math.PI * p.tireD) E('Piso: demasiadas ranhuras para o perímetro do pneu.', ['treadN', 'treadW', 'treadAngle'],
+          `N.º de ranhuras ≤ ${Math.floor(.7 * Math.PI * p.tireD / w)}.`);
       }
-      if (TREAD_CIRC.includes(p.treadType) && p.treadCircN * (p.treadW + 1.5) > p.width - 1) e.push('Piso: as ranhuras circunferenciais não cabem na largura.');
-      if (p.treadType !== 'Ranhuras axiais' && !p.split) e.push('Com este piso o anel do molde tem de ser em 2 metades.');
+      if (TREAD_CIRC.includes(p.treadType) && p.treadCircN * (p.treadW + 1.5) > p.width - 1) E('Piso: as ranhuras circunferenciais não cabem na largura.', ['treadCircN', 'treadW']);
+      if (p.treadType !== 'Ranhuras axiais' && !p.split) E('Com este piso o anel do molde tem de ser em 2 metades.', ['split']);
     }
-    if (p.webT > p.width) e.push('O disco central não pode ser mais largo que a roda.');
-    if (d.webOut - d.hubR < .5) e.push('O cubo é demasiado grande para o interior do aro.');
+    if (p.webT > p.width) E('O disco central não pode ser mais largo que a roda.', ['webT'], `Espessura do disco ≤ ${f1(p.width)} mm.`);
+    if (d.webOut - d.hubR < .5) E('O cubo é demasiado grande para o interior do aro.', ['hubD', 'rimT', 'rimD'],
+      `Ø do cubo ≤ ${f1(down(2 * (d.webOut - .5)))} mm, ou espessura do aro ≤ ${f1(down(d.Rr - d.hubR - .5))} mm.`);
     const rb = boreCircR(p) + p.boreClr;
-    if (rb > d.hubR - 1) e.push('O furo do eixo deixa menos de 1 mm de parede no cubo.');
-    if (p.boreType === BORE[2] && p.flatD >= p.boreS / 2) e.push('O plano do furo em D tem de ser menor que o raio.');
+    if (rb > d.hubR - 1) E('O furo do eixo deixa menos de 1 mm de parede no cubo.', ['hubD', 'boreS'], `Ø do cubo ≥ ${f1(up(2 * (rb + 1)))} mm.`);
+    if (p.boreType === BORE[2] && p.flatD >= p.boreS / 2) E('O plano do furo em D tem de ser menor que o raio.', ['flatD'],
+      'Profundidade do plano = Ø do eixo − medida do plano ao lado redondo.');
     if (d.prot > 0 && (d.prot > p.lipH + p.baseT - 1 || d.prot > p.lipH + p.lidT - 1))
-      e.push(`O cubo sai ${d.prot.toFixed(1)} mm para cada lado: aumenta a base/tampa do molde.`);
+      E(`O cubo sai ${f1(d.prot)} mm para cada lado e não cabe no molde.`, ['baseT', 'lidT', 'hubW'],
+        `Base e tampa ≥ ${f1(up(d.prot + 1 - p.lipH))} mm, ou largura do cubo ≤ ${f1(down(p.width + 2 * (p.lipH + Math.min(p.baseT, p.lidT) - 1)))} mm.`);
     if (d.spokes) {
-      if (p.spokeW <= 0) e.push('Raios: a largura tem de ser > 0.');
-      else if (p.spokeN * (p.spokeW + .8) > 2 * Math.PI * d.hubR) e.push('Raios demasiado largos (ou demasiados) para o cubo.');
+      if (p.spokeW <= 0) E('Raios: a largura tem de ser > 0.', ['spokeW']);
+      else if (p.spokeN * (p.spokeW + .8) > 2 * Math.PI * d.hubR) E('Raios demasiado largos (ou demasiados) para o cubo.', ['spokeN', 'spokeW', 'hubD'],
+        `Largura dos raios ≤ ${f1(down(2 * Math.PI * d.hubR / p.spokeN - .8))} mm, ou Ø do cubo ≥ ${f1(up(p.spokeN * (p.spokeW + .8) / Math.PI))} mm.`);
     }
-    if (d.flange && p.hubBoltN < 3) e.push('A "Flange para motor" precisa de pelo menos 3 furos de fixação.');
+    if (d.flange && p.hubBoltN < 3) E('A "Flange para motor" precisa de pelo menos 3 furos de fixação.', ['hubBoltN']);
     if (p.setScrew && !d.flange) {
       const need = SET[p.setScrewSize] + 2;
-      if (d.prot < need) e.push(`O parafuso de aperto ${p.setScrewSize} precisa que o cubo saia ${need.toFixed(1)} mm de cada lado (largura do cubo ≥ ${(p.width + 2 * need).toFixed(1)} mm).`);
-      if (d.hubR - rb < 2) e.push('O cubo é demasiado fino para o parafuso de aperto.');
+      if (d.prot < need) E(`O parafuso de aperto ${p.setScrewSize} precisa de cubo saliente para a chave lá chegar.`, ['hubW', 'setScrew'],
+        `Largura do cubo ≥ ${f1(up(p.width + 2 * need))} mm.`);
+      if (d.hubR - rb < 2) E('O cubo é demasiado fino para o parafuso de aperto.', ['hubD'], `Ø do cubo ≥ ${f1(up(2 * (rb + 2)))} mm.`);
     }
     if (d.lights) {
       const span = d.webOut - d.hubR;
-      if (p.lightD <= 0 || p.lightD > span - 1) e.push(`Furos de alívio: Ø entre 0 e ${Math.max(0, span - 1).toFixed(1)} mm.`);
-      else if (p.lightN > 1 && 2 * Math.PI * d.lightR / p.lightN < p.lightD + 1) e.push('Demasiados furos de alívio para o Ø escolhido.');
+      if (p.lightD <= 0 || p.lightD > span - 1) E('Furos de alívio com Ø inválido.', ['lightD', 'lightN'], span > 1.5 ? `Ø entre 1 e ${f1(span - 1)} mm.` : 'Não há espaço: põe 0 furos ou escolhe "Disco cheio".');
+      else if (p.lightN > 1 && 2 * Math.PI * d.lightR / p.lightN < p.lightD + 1) E('Demasiados furos de alívio para o Ø escolhido.', ['lightN', 'lightD'],
+        `N.º de furos ≤ ${Math.floor(2 * Math.PI * d.lightR / (p.lightD + 1))}.`);
     }
     if (p.hubBoltN > 0) {
       const rc = p.hubBoltC / 2, hr = p.hubBoltD / 2;
-      if (p.hubBoltD <= 0 || rc - hr < rb + .8 || rc + hr > d.webOut - .5) e.push('Furos de fixação: o círculo tem de ficar entre o furo do eixo e o aro.');
-      if (d.lights && Math.abs(rc - d.lightR) < hr + p.lightD / 2 + .5) e.push('Furos de fixação e de alívio sobrepõem-se.');
-      if (d.spokes && rc + hr > d.hubR - .5) e.push('Com raios, os furos de fixação têm de ficar dentro do cubo.');
+      if (p.hubBoltD <= 0 || rc - hr < rb + .8 || rc + hr > d.webOut - .5) E('Furos de fixação: o círculo tem de ficar entre o furo do eixo e o aro.', ['hubBoltC', 'hubBoltD'],
+        `Ø do círculo entre ${f1(up(2 * (rb + .8 + hr)))} e ${f1(down(2 * (d.webOut - .5 - hr)))} mm.`);
+      if (d.lights && Math.abs(rc - d.lightR) < hr + p.lightD / 2 + .5) E('Furos de fixação e de alívio sobrepõem-se.', ['hubBoltC', 'lightD', 'lightN']);
+      if (d.spokes && rc + hr > d.hubR - .5) E('Com raios, os furos de fixação têm de ficar dentro do cubo.', ['hubBoltC', 'hubD'],
+        `Ø do cubo ≥ ${f1(up(2 * (rc + hr + .5)))} mm.`);
     }
-    if (p.clr > p.lipH) e.push('Folga de encaixe exagerada.');
+    if (p.clr > p.lipH) E('Folga de encaixe exagerada.', ['clr']);
     const bp = boltPlan(p, d);
     if (bp.n > 0) {
       const need = Math.max(bp.hole + 3, bp.washD + 1);
-      if (p.wall < need) e.push(`Com parafusos ${bp.size} a parede do anel tem de ter pelo menos ${need.toFixed(1)} mm.`);
-      if (!bp.length) e.push(`Não há parafuso ${bp.size} comercial com o comprimento necessário.`);
-      else if (p.nutTrap && p.baseT < bp.baseNeed - 1e-6) e.push(`Para embutir a porca a base tem de ter pelo menos ${(Math.ceil(bp.baseNeed * 2) / 2).toFixed(1)} mm.`);
+      if (p.wall < need) E(`Com parafusos ${bp.size} a parede do anel é fina demais para a anilha.`, ['wall', 'boltSize'],
+        `Parede ≥ ${f1(need)} mm, ou parafusos mais pequenos.`);
+      if (!bp.length) E(`Não há parafuso ${bp.size} comercial com o comprimento necessário.`, ['boltSize']);
+      else if (p.nutTrap && p.baseT < bp.baseNeed - 1e-6) E('A base é fina demais para embutir a porca.', ['baseT', 'nutTrap'],
+        `Base ≥ ${f1(up(bp.baseNeed))} mm, ou desliga "Porca embutida".`);
     }
-    if (d.free - .4 < 1.5) e.push(`Fica pouco espaço para vazar o silicone nas bordas (${Math.max(0, d.free).toFixed(1)} mm).`);
-    if (p.ventN > 0 && p.ventD <= 0) e.push('Ø dos respiros tem de ser > 0.');
+    if (d.free < 1.9 - 1e-6) {
+      // espaço radial nas bordas = raio nas bordas − chanfro − ranhuras − raio da jante; precisa de ≥ 1.9 mm
+      const deficit = Math.round((1.9 - d.free) * 1000) / 1000, opts = [];
+      if (d.tread && d.treadDp - deficit >= .5) opts.push(`profundidade das ranhuras ≤ ${f1(down(d.treadDp - deficit))} mm`);
+      if (d.moto && p.crownDrop - deficit >= .5) opts.push(`redução nas bordas ≤ ${f1(down(p.crownDrop - deficit))} mm`);
+      else if (d.moto && p.crownDrop >= deficit) opts.push('perfil plano');
+      if (p.edgeChamfer >= deficit) opts.push(`chanfro ≤ ${f1(down(p.edgeChamfer - deficit))} mm`);
+      opts.push(`Ø da jante ≤ ${f1(down(p.rimD - 2 * deficit))} mm`);
+      opts.push(`Ø do pneu ≥ ${f1(up(p.tireD + 2 * deficit))} mm`);
+      E(`Não sobra silicone suficiente nas bordas do pneu (${f1(d.free)} mm; mínimo 1.9 mm): `
+        + `${f1(d.Re)} (raio nas bordas) − ${f1(p.edgeChamfer)} (chanfro) − ${f1(d.treadDp)} (ranhuras) − ${f1(d.Rr)} (jante).`,
+        ['rimD', 'tireD', 'crownDrop', 'treadDp', 'edgeChamfer'].filter(k => k !== 'crownDrop' || d.moto).filter(k => k !== 'treadDp' || d.tread),
+        'Basta uma destas: ' + opts.join(' · ') + '.');
+    }
+    if (p.ventN > 0 && p.ventD <= 0) E('Ø dos respiros tem de ser > 0.', ['ventD']);
     return e;
   }
+  function check(p) { return checkDetailed(p).map(x => x.hint ? x.message + ' ' + x.hint : x.message); }
 
   /* ---------------------------------------------------------------- construção 3D */
   function build(p, hq) {
@@ -409,7 +447,7 @@ function GEOM(J) {
     return pos;
   }
 
-  return {BORE, SPOKES, TREAD_AROUND, TREAD_CIRC, TREAD_ANGLED, BOLTS, SET, derived, boltPlan, check, build, toTriangles, staggerDelta, profileR};
+  return {BORE, SPOKES, TREAD_AROUND, TREAD_CIRC, TREAD_ANGLED, BOLTS, SET, derived, boltPlan, check, checkDetailed, build, toTriangles, staggerDelta, profileR};
 }
 
 /* =====================================================================================
@@ -490,6 +528,8 @@ function normalize(params, base) {
 }
 
 function validate(params) { return CALC.check(normalize(params)); }
+/** Validação com os campos envolvidos e a sugestão de valores: [{message, fields, hint}]. */
+function validateDetailed(params) { return CALC.checkDetailed(normalize(params)); }
 
 /** Resumo e lista de material. Com `parts` (resultado de build) inclui volumes e massas medidos. */
 function summary(params, parts) {
@@ -691,7 +731,7 @@ global.RobotWheelMold = Object.assign(global.RobotWheelMold || {}, {
   version: VERSION,
   defaults: () => Object.assign({}, DEFAULTS),
   presets: () => Object.assign({}, PRESET_IDS),
-  schema, normalize, validate, summary, build, exportZip, exportHubTest, toSTL, addinJson,
+  schema, normalize, validate, validateDetailed, summary, build, exportZip, exportHubTest, toSTL, addinJson,
   _internal: {GEOM, CALC, TABS, PARAMS, DEFAULTS, PRESETS, TREAD_PRESETS, RIM_STYLES, RIM_MATS, METALS, PRINT_MATS, zip},
 });
 })(typeof window !== 'undefined' ? window : self);

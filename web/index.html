@@ -106,6 +106,23 @@ body.ui-viewer .app { grid-template-columns: minmax(0, 1fr); }
 body.ui-compact .side { display: none; }
 body.ui-compact .app { grid-template-columns: 320px minmax(0, 1fr); }
 @media (max-width: 760px) { body.ui-compact .app { grid-template-columns: minmax(0, 1fr); } }
+/* erros com ligações para os campos */
+ul.errs li { list-style: disc; }
+.errmsg { display: block; }
+.errhint { display: block; color: var(--ink); font-size: 12.5px; margin-top: 2px; }
+.errhint::before { content: "Sugestão: "; font-weight: 600; color: var(--warn); }
+.fixlinks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.fixlinks button { font: 500 11.5px var(--f-body); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 999px; padding: 1px 8px; cursor: pointer; }
+.fixlinks button:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.fixlinks button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.row.bad label, .row.bad .sw { color: var(--err); }
+.row.bad input, .row.bad select { border-color: var(--err); }
+.tabs button.bad::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--err); margin-left: 5px; vertical-align: middle; }
+.row.flash { animation: flash 1.6s ease-out; border-radius: 6px; }
+@keyframes flash { 0%, 30% { background: color-mix(in srgb, var(--accent) 28%, transparent); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .row.flash { animation: none; outline: 2px solid var(--accent); } }
+ul.errs.inline-errs { margin: 0 14px 8px; padding: 8px 10px 8px 26px; border: 1px solid var(--err); border-radius: 8px; font-size: 12.5px; max-height: 40vh; overflow-y: auto; }
+ul.errs.inline-errs:empty { display: none; }
 .credit { position: absolute; left: 10px; bottom: 10px; font: 11px var(--f-body); color: var(--muted); text-decoration: none; }
 .credit:hover { color: var(--accent); }
 </style>
@@ -117,6 +134,7 @@ body.ui-compact .app { grid-template-columns: 320px minmax(0, 1fr); }
       <label for="preset">Predefinição</label>
       <select id="preset"></select>
     </div>
+    <ul class="errs inline-errs" id="errsInline" aria-live="polite"></ul>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div class="tabbody" id="tabbody"></div>
   </div>
@@ -188,6 +206,7 @@ function renderTabs() {
     b.onclick = () => { activeTab = i; renderTabs(); showTab(); };
     tabs.appendChild(b);
   });
+  markErrors(lastDetailed);      // volta a marcar os separadores com erros
 }
 function buildForm() {
   const body = $('tabbody');
@@ -376,9 +395,11 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setB
 let running = false, pending = false, buildTimer = null;
 function scheduleBuild() { clearTimeout(buildTimer); buildTimer = setTimeout(doBuild, 350); }
 async function doBuild() {
-  const errs = RWM.validate(P);
+  const detailed = RWM.validateDetailed(P);
+  const errs = detailed.map(x => x.hint ? x.message + ' ' + x.hint : x.message);
   lastErrors = errs;
-  renderSummary(errs, null);
+  markErrors(detailed);
+  renderSummary(detailed, null);
   $('btnZip').disabled = $('btnHub').disabled = errs.length > 0;
   if (errs.length) { setBusy(false, 'corrige os parâmetros'); notify('change'); return; }
   if (running) { pending = true; return; }
@@ -406,10 +427,55 @@ function setBusy(on, txt) { const b = $('busy'); b.classList.toggle('on', on); b
    ===================================================================================== */
 function fmt(v, n = 1) { return v == null ? '…' : Number(v).toFixed(n).replace('.', ','); }
 function li(list, text) { const el = document.createElement('li'); el.textContent = text; list.appendChild(el); }
+/* ---- erros: mensagem, sugestão e ligações diretas para os campos */
+const FIELD_TAB = {}, FIELD_LABEL = {};
+TABS.forEach(([tab, groups], ti) => groups.forEach(([, items]) => items.forEach(it => { FIELD_TAB[it.id] = ti; FIELD_LABEL[it.id] = `${tab} › ${it.label}`; })));
+function goToField(id) {
+  if (!(id in FIELD_TAB)) return;
+  if (document.body.classList.contains('ui-viewer')) return;
+  activeTab = FIELD_TAB[id]; renderTabs(); showTab(); markErrors(lastDetailed);
+  const row = document.querySelector(`.row[data-id="${id}"]`);
+  if (!row) return;
+  if (row.hidden) row.hidden = false;
+  row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+  const el = inputs[id]; if (el) setTimeout(() => { el.focus({preventScroll: true}); if (el.select) try { el.select(); } catch (e) {} }, 250);
+}
+let lastDetailed = [];
+function markErrors(detailed) {
+  lastDetailed = detailed || [];
+  const bad = new Set(lastDetailed.flatMap(x => x.fields || []));
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('bad', bad.has(r.dataset.id)));
+  document.querySelectorAll('#tabs button').forEach((b, i) => b.classList.toggle('bad', [...bad].some(id => FIELD_TAB[id] === i)));
+}
+function renderErrors(ul, errs) {
+  ul.textContent = '';
+  for (const e of errs) {
+    const item = document.createElement('li');
+    const msg = document.createElement('span'); msg.className = 'errmsg'; msg.textContent = typeof e === 'string' ? e : e.message; item.appendChild(msg);
+    if (e.hint) { const h = document.createElement('span'); h.className = 'errhint'; h.textContent = e.hint; item.appendChild(h); }
+    const fields = (e.fields || []).filter(id => id in FIELD_TAB);
+    if (fields.length && !document.body.classList.contains('ui-viewer')) {
+      const links = document.createElement('div'); links.className = 'fixlinks';
+      for (const id of fields) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = '→ ' + FIELD_LABEL[id];
+        b.title = 'Ir para este campo'; b.onclick = () => goToField(id); links.appendChild(b);
+      }
+      item.appendChild(links);
+    }
+    ul.appendChild(item);
+  }
+}
 function renderSummary(errs, parts) {
   const st = $('status'), ul = $('errs'), kv = $('kv'), bom = $('bom');
   ul.textContent = ''; kv.textContent = ''; bom.textContent = '';
-  if (errs.length) { st.textContent = 'Corrige antes de gerar:'; st.className = 'status err'; errs.forEach(e => li(ul, e)); return; }
+  renderErrors($('errsInline'), errs);
+  if (errs.length) {
+    st.className = 'status err';
+    st.textContent = errs.length === 1 ? 'Há 1 problema a corrigir: vê a caixa vermelha por cima dos parâmetros e usa as ligações → para ir ao campo.'
+                                       : `Há ${errs.length} problemas a corrigir: vê a caixa vermelha por cima dos parâmetros e usa as ligações → para ir aos campos.`;
+    return;
+  }
   st.textContent = parts ? 'Tudo pronto.' : 'A calcular…'; st.className = 'status ok';
   const s = RWM.summary(P, parts);
   const rows = [
@@ -481,7 +547,7 @@ $('btnJson').onclick = async () => {
    Mensagens enviadas:  {rwm: 'ready'} · {rwm: 'change'} · {rwm: 'built', ms} · {rwm: 'error', message}
                         {rwm: 'exported', filename} · {rwm: 'state', id}   (todas levam params, errors e summary)
    ===================================================================================== */
-function state() { return {version: RWM.version, params: Object.assign({}, P), errors: lastErrors.slice(), summary: lastSummary, view: Object.assign({}, VIS)}; }
+function state() { return {version: RWM.version, params: Object.assign({}, P), errors: lastErrors.slice(), errorsDetailed: lastDetailed.slice(), summary: lastSummary, view: Object.assign({}, VIS)}; }
 function notify(type, extra) {
   if (!EMBEDDED) return;
   try { window.parent.postMessage(Object.assign({rwm: type}, state(), extra || {}), '*'); } catch (e) {}

@@ -128,6 +128,7 @@ window.addEventListener('message', e =&gt; {
   const p = {preset: 'beetle', tireD: 66, boreType: 'D (com plano)', boreS: 6, flatD: 0.5};
 
   RobotWheelMold.validate(p);                 // [] ou lista de erros em texto
+  RobotWheelMold.validateDetailed(p);         // [{message, fields: ['rimD', …], hint: 'valores que resolvem'}]
   RobotWheelMold.summary(p);                  // contas rápidas, sem geometria (parafusos, lista de material, …)
 
   const r = await RobotWheelMold.build(p);    // {parts: [{key, name, volume, pos}], summary, ms}
