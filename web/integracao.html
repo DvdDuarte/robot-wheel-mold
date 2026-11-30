@@ -103,7 +103,9 @@ roda.addEventListener('rwm-change', e =&gt; console.log(e.detail.summary));</cod
     <p>Para sites que só aceitam um <code>&lt;iframe&gt;</code>. Os parâmetros vão no endereço:</p>
 <pre><code>&lt;iframe src="https://dvdduarte.github.io/robot-wheel-mold/web/index.html?preset=beetle&amp;tireD=64&amp;ui=compact"
         style="width:100%;height:720px;border:0" title="Roda + Molde"&gt;&lt;/iframe&gt;</code></pre>
-    <p>Outras opções no endereço: <code>explode=1</code>, <code>cut=1</code>, <code>show_mold=0</code>, <code>show_hw=0</code>, <code>show_tire=0</code>, <code>show_rim=0</code>.</p>
+    <p>Outras opções no endereço: <code>mode=wizard</code> (abre o assistente passo a passo, ideal para quem começa) ou <code>mode=manual</code>,
+      <code>explode=1</code>, <code>cut=1</code>, <code>show_mold=0</code>, <code>show_hw=0</code>, <code>show_tire=0</code>, <code>show_rim=0</code>.
+      No componente usa o atributo <code>mode="wizard"</code>.</p>
     <p>Para controlar a ferramenta, o site envia mensagens ao iframe e recebe eventos. Todos os eventos trazem <code>params</code>, <code>errors</code> e <code>summary</code>:</p>
 <pre><code>const app = document.querySelector('iframe').contentWindow;
 const ORIGEM = 'https://dvdduarte.github.io';

@@ -31,6 +31,10 @@ O ficheiro `log.txt`, criado ao lado do add-in, regista cada passo e os tempos, 
 
 **Usa online:** https://dvdduarte.github.io/robot-wheel-mold/web/
 
+Tem dois modos:
+- **Assistente:** 7 passos com desenhos e dicas de como medir (eixo com paquímetro, furação da flange, tamanho da roda). Calcula sozinho os valores técnicos (cubo, aro, rasgos, furos, molde, parafusos).
+- **Manual:** todos os parâmetros, com erros que dizem que valores usar e levam diretamente ao campo.
+
 Também podes abrir `web/index.html` num navegador moderno. Precisa de internet para carregar o three.js e a JSCAD a partir de CDN.
 Os parâmetros usam as mesmas chaves do add-in. O botão **Parâmetros para o add-in (.json)** gera um
 `last_settings.json` que podes pôr na pasta do add-in para o Fusion abrir com os mesmos valores.

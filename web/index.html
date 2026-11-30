@@ -125,18 +125,81 @@ ul.errs.inline-errs { margin: 0 14px 8px; padding: 8px 10px 8px 26px; border: 1p
 ul.errs.inline-errs:empty { display: none; }
 .credit { position: absolute; left: 10px; bottom: 10px; font: 11px var(--f-body); color: var(--muted); text-decoration: none; }
 .credit:hover { color: var(--accent); }
+/* ---- modos Assistente / Manual */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 14px 10px; }
+.modes button { font: 600 13px var(--f-body); color: var(--muted); background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.modes button small { font-weight: 400; font-size: 11px; }
+.modes button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.modes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.manual { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+/* ---- assistente */
+.wizard { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.steps { list-style: none; display: flex; gap: 4px; padding: 0 14px 8px; margin: 0; }
+.steps li { flex: 1; height: 5px; border-radius: 3px; background: var(--line); cursor: pointer; }
+.steps li.done { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.steps li.cur { background: var(--accent); }
+.wbody { overflow-y: auto; padding: 2px 14px 12px; flex: 1; }
+.wbody h2 { font: 700 18px/1.25 var(--f-display); margin: 4px 0 4px; text-wrap: balance; }
+.wbody .kicker { font: 600 11px var(--f-display); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.wbody p { margin: 4px 0 10px; color: var(--muted); font-size: 13.5px; }
+.wbody h3 { font: 600 13.5px var(--f-display); margin: 14px 0 6px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cardopt { text-align: left; font: 13px var(--f-body); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.cardopt svg { width: 100%; height: 64px; }
+.cardopt b { font: 600 13px var(--f-display); }
+.cardopt span { color: var(--muted); font-size: 11.5px; line-height: 1.3; }
+.cardopt[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--field)); }
+.cardopt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wfield { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+.wfield .unit { position: relative; }
+.wfield .unit::after { content: attr(data-unit); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); font: 11px var(--f-mono); pointer-events: none; }
+.tip { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--field); padding: 8px 10px; margin: 8px 0; font-size: 12.5px; color: var(--ink); }
+.tip summary { cursor: pointer; font-weight: 600; color: var(--accent); list-style: none; }
+.tip summary::-webkit-details-marker { display: none; }
+.tip summary::before { content: "? "; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; margin-right: 6px; }
+.tip svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 6px auto; }
+.tip p { color: var(--ink); margin: 4px 0; }
+.wnote { font-size: 12px; color: var(--muted); }
+.wnav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.calc { font: 12px var(--f-mono); color: var(--muted); background: var(--field); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.review dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; font-size: 13px; margin: 6px 0; }
+.review dt { color: var(--muted); } .review dd { margin: 0; text-align: right; font-family: var(--f-mono); }
+.review .btns { margin-top: 10px; }
+/* ilustrações */
+.ill { stroke: var(--ink); fill: none; stroke-width: 1.4; }
+.ill-fill { fill: var(--field); stroke: var(--ink); stroke-width: 1.4; }
+.ill-rim { fill: color-mix(in srgb, #2f6db3 25%, var(--panel)); stroke: #2f6db3; stroke-width: 1.4; }
+.ill-sil { fill: color-mix(in srgb, #f08a3a 30%, var(--panel)); stroke: #e0782a; stroke-width: 1.4; }
+.ill-dim { stroke: var(--accent); stroke-width: 1.2; fill: none; }
+.ill-txt { fill: var(--accent); font: 600 10px var(--f-mono); }
+.ill-lbl { fill: var(--muted); font: 10px var(--f-body); }
 </style>
 
 <div class="app">
   <div class="card params" aria-label="Parâmetros">
     <header class="brand"><h1>Roda + Molde</h1><span>robô de combate · silicone</span></header>
-    <div class="preset">
-      <label for="preset">Predefinição</label>
-      <select id="preset"></select>
+    <div class="modes" role="group" aria-label="Modo">
+      <button type="button" id="modeWiz" aria-pressed="false">Assistente <small>passo a passo</small></button>
+      <button type="button" id="modeMan" aria-pressed="false">Manual <small>todos os parâmetros</small></button>
     </div>
-    <ul class="errs inline-errs" id="errsInline" aria-live="polite"></ul>
-    <div class="tabs" role="tablist" id="tabs"></div>
-    <div class="tabbody" id="tabbody"></div>
+    <div id="wizard" class="wizard" hidden>
+      <ol class="steps" id="wSteps" aria-label="Passos"></ol>
+      <div class="wbody" id="wBody" aria-live="polite"></div>
+      <div class="wnav">
+        <button type="button" class="btn" id="wPrev">← Voltar</button>
+        <button type="button" class="btn primary" id="wNext">Seguinte →</button>
+      </div>
+    </div>
+    <div id="manual" class="manual">
+      <div class="preset">
+        <label for="preset">Predefinição</label>
+        <select id="preset"></select>
+      </div>
+      <ul class="errs inline-errs" id="errsInline" aria-live="polite"></ul>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="tabbody" id="tabbody"></div>
+    </div>
   </div>
 
   <div class="card viewer" id="viewer">
@@ -574,3 +637,318 @@ setTimeout(() => { resize(); fitView(); }, 300);   // depois de o layout assenta
 notify('ready');
 doBuild();
 </script>
+<script>
+"use strict";
+/* =====================================================================================
+   ASSISTENTE: perguntas simples → todos os parâmetros técnicos
+   ===================================================================================== */
+const WKEY = 'roda-molde-wizard-v1';
+const CLASSES = {
+  antweight: {label: 'Antweight', sub: '150 g · rodas ~30–40 mm', tireD: 35, width: 10, shaft: 'D (com plano)', shaftD: 3, shaftFlat: 2.5, bolt: 'M3'},
+  beetle: {label: 'Beetle', sub: '1.5 kg · rodas ~55–70 mm', tireD: 64, width: 18, shaft: 'D (com plano)', shaftD: 4, shaftFlat: 3.5, bolt: 'M3'},
+  hobby: {label: 'Hobby / Plant', sub: '1.36 kg (3 lb) · rodas ~70–80 mm', tireD: 76, width: 25, shaft: 'Redondo', shaftD: 8, shaftFlat: 7.5, bolt: 'M4'},
+  other: {label: 'Outro', sub: 'começa do Beetle e ajusta tudo', tireD: 64, width: 18, shaft: 'D (com plano)', shaftD: 5, shaftFlat: 4.5, bolt: 'M3'},
+};
+const WDEF = {step: 0, cls: 'beetle', shaft: 'D (com plano)', shaftD: 4, shaftFlat: 3.5, shaftAF: 5, fix: 'press',
+  fN: 4, fD: 3.2, fC: 16, tireD: 64, width: 18, thick: 'media', profile: 'Plano', tread: 'Liso',
+  made: 'print', rimMat: 'PETG', rimStyle: 'Disco com furos de alívio', bolt: 'M3', nutTrap: false, moldMat: 'PLA'};
+let W = Object.assign({}, WDEF);
+try { const s = JSON.parse(localStorage.getItem(WKEY) || 'null'); if (s) W = Object.assign({}, WDEF, s); } catch (e) {}
+const saveW = () => { if (EMBEDDED) return; try { localStorage.setItem(WKEY, JSON.stringify(W)); } catch (e) {} };
+
+/* ---------------------------------------------------------------- cálculo dos parâmetros */
+const r05 = v => Math.round(v * 2) / 2, up05 = v => Math.ceil(v * 2) / 2, dn05 = v => Math.floor(v * 2) / 2;
+const r1 = v => Math.round(v * 10) / 10, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const THICK = {fina: 5, media: 7, grossa: 9};
+const SET_DRILL = {'M2': 1.6, 'M2.5': 2.05, 'M3': 2.5, 'M4': 3.3};
+function deriveFromWizard(w) {
+  const presetName = RWM.presets()[w.cls === 'other' ? 'beetle' : w.cls];
+  const p = Object.assign({}, DEFAULTS, PRESETS[presetName] || {});
+  p.tireD = w.tireD; p.width = w.width;
+  const t = Math.min(THICK[w.thick] || 7, Math.max(3, w.tireD * .2));          // espessura do silicone (raio)
+  p.rimD = r05(w.tireD - 2 * t);
+  const Rr = p.rimD / 2;
+  // eixo
+  p.boreType = w.shaft;
+  p.boreS = w.shaft === 'Hexagonal' ? w.shaftAF : w.shaftD;
+  p.flatD = w.shaft === 'D (com plano)' ? Math.max(.1, r1(w.shaftD - w.shaftFlat)) : .5;
+  p.boreClr = w.made === 'metal' ? .03 : .1;
+  const circR = w.shaft === 'Hexagonal' ? p.boreS / 2 / Math.cos(Math.PI / 6) : p.boreS / 2;
+  const setSize = p.boreS < 3.5 ? 'M2' : p.boreS < 5 ? 'M2.5' : p.boreS < 9 ? 'M3' : 'M4';
+  const wall = w.fix === 'screw' ? SET_DRILL[setSize] / 2 + 2.2 : 2.2;
+  // cubo: parede suficiente à volta do furo (não se encolhe: se não couber, o erro explica porquê)
+  const presetHubR = ((PRESETS[presetName] || {}).hubD || 12) / 2;
+  let hubR = Math.max(Math.min(presetHubR, Rr * .45), circR + p.boreClr + wall);
+  p.hubD = up05(2 * hubR); hubR = p.hubD / 2;
+  // fixação da roda ao motor
+  const flange = w.fix === 'flange';
+  p.setScrew = w.fix === 'screw'; p.setScrewSize = setSize;
+  p.hubW = p.setScrew ? up05(w.width + 2 * (SET_DRILL[setSize] + 2) + .5) : w.width;
+  if (flange) { p.rimStyle = 'Flange para motor'; p.hubBoltN = w.fN; p.hubBoltD = w.fD; p.hubBoltC = w.fC; }
+  else { p.rimStyle = w.rimStyle; p.hubBoltN = 0; }
+  // aro: ~1/3 do raio, mas deixa sempre espaço ao cubo (e, na flange, à furação do motor)
+  const inner = flange ? Math.max(hubR, w.fC / 2 + w.fD / 2 + 1) : hubR;
+  p.rimT = r05(clamp(Rr * .33, 2, Math.max(2, Rr - inner - 2)));
+  p.webT = r05(clamp(w.width * .25, 2, 6));
+  // rasgos em fechadura e furos radiais, proporcionais ao aro (aro fino: só furos radiais)
+  p.keyBulb = r1(clamp(p.rimT * .4, 1.6, 4.5));
+  p.keyNeck = r1(p.keyBulb * .57);
+  p.keyDepth = r1(p.rimT - 1.3 - p.keyBulb / 2);
+  if (p.keyDepth < p.keyNeck + .3) { p.keyN = 0; p.keyDepth = Math.max(.5, p.keyDepth); }
+  else p.keyN = clamp(Math.floor(2 * Math.PI * (Rr - p.keyDepth) / (p.keyBulb + 5)), 4, 16);
+  p.radN = p.keyN || clamp(Math.floor(2 * Math.PI * Rr / 8), 4, 16);
+  p.radRows = w.width >= 14 ? 2 : 1; p.radStagger = false;
+  p.radD = r1(clamp(p.keyBulb * .7, 1.2, 3)); p.radDp = r1(clamp(p.rimT - 1.2, .8, 4));
+  // disco / raios
+  const span = (Rr - p.rimT) - hubR;
+  if (p.rimStyle === 'Disco com furos de alívio') {
+    p.lightD = dn05(span - 2);
+    if (p.lightD < 2) { p.rimStyle = 'Disco cheio'; p.lightN = 0; }
+    else { const lr = hubR + span / 2; p.lightN = clamp(Math.floor(2 * Math.PI * lr / (p.lightD + 3)), 3, 8); }
+  }
+  if (p.rimStyle === 'Raios retos' || p.rimStyle === 'Raios inclinados') {
+    p.spokeW = r05(clamp(hubR * .5, 1.5, 5)); p.spokeN = 5;
+    while (p.spokeN > 3 && p.spokeN * (p.spokeW + .8) > 2 * Math.PI * hubR) p.spokeN--;
+  }
+  // perfil, piso, chanfro
+  p.profile = w.profile;
+  p.crownDrop = r05(Math.min(3, t * .4));
+  p.edgeChamfer = r1(clamp(t * .12, .5, 1));
+  p.treadType = w.tread; Object.assign(p, TREAD_PRESETS[w.tread] || {});
+  if (w.tread !== 'Liso') { p.treadDp = r1(Math.min(p.treadDp, t * .25)); p.treadW = r1(clamp(w.tireD * .04, 1.5, 3)); }
+  // garante silicone nas bordas (≥ 2 mm): reduz primeiro o perfil de mota, depois as ranhuras e o chanfro
+  const moto = p.profile === 'Arredondado (mota)';
+  for (let i = 0; i < 40; i++) {
+    const Re = p.tireD / 2 - (moto ? p.crownDrop : 0);
+    const free = Re - p.edgeChamfer - Rr - (p.treadType !== 'Liso' ? p.treadDp : 0);
+    if (free >= 2) break;
+    if (moto && p.crownDrop > .5) p.crownDrop = r1(p.crownDrop - .5);
+    else if (p.treadType !== 'Liso' && p.treadDp > .6) p.treadDp = r1(p.treadDp - .2);
+    else if (p.edgeChamfer > .3) p.edgeChamfer = r1(p.edgeChamfer - .1);
+    else break;
+  }
+  // molde
+  p.split = true; p.moldMat = w.moldMat; p.rimMat = w.rimMat;
+  p.boltSize = w.bolt; p.boltAuto = true; p.nutTrap = !!w.nutTrap;
+  const B = CALC.BOLTS[w.bolt];
+  p.wall = Math.max(p.tireD < 45 ? 8 : 10, up05(B.washD + 1.5));
+  const prot = Math.max(0, (p.hubW - p.width) / 2);
+  p.baseT = p.lidT = Math.max(p.tireD < 45 ? 3 : 4, up05(prot + 1.5 - p.lipH));
+  if (p.nutTrap) for (let i = 0; i < 12; i++) {
+    const bp = CALC.boltPlan(p, CALC.derived(p));
+    if (!bp.length || p.baseT >= bp.baseNeed) break;
+    p.baseT = up05(bp.baseNeed);
+  }
+  p.pourD = 5; p.pourN = 2; p.ventN = 4; p.ventD = 1.5; p.keyVents = true;
+  return p;
+}
+
+/* ---------------------------------------------------------------- ilustrações (SVG estático) */
+const SVG = {
+  shaftRound: `<svg viewBox="0 0 120 64"><circle cx="60" cy="32" r="22" class="ill-fill"/><circle cx="60" cy="32" r="2" fill="currentColor"/><path d="M38 58 H82 M38 54 V62 M82 54 V62" class="ill-dim"/><text x="60" y="12" text-anchor="middle" class="ill-txt">Ø</text></svg>`,
+  shaftD: `<svg viewBox="0 0 120 64"><path d="M74 13 A22 22 0 1 0 74 51 Z" class="ill-fill"/><path d="M38 58 H82 M38 54 V62 M82 54 V62" class="ill-dim"/><text x="60" y="12" text-anchor="middle" class="ill-txt">Ø</text><path d="M92 13 V51" class="ill-dim" stroke-dasharray="3 2"/><text x="100" y="35" class="ill-txt">plano</text></svg>`,
+  shaftHex: `<svg viewBox="0 0 120 64"><polygon points="60,10 79,21 79,43 60,54 41,43 41,21" class="ill-fill"/><path d="M41 60 H79 M41 56 V62 M79 56 V62" class="ill-dim"/><text x="88" y="35" class="ill-txt">entre faces</text></svg>`,
+  caliperD: `<svg viewBox="0 0 300 120" aria-label="Paquímetro a medir um eixo em D">
+    <rect x="20" y="14" width="260" height="14" rx="2" class="ill-fill"/>
+    <path d="M40 28 V96 L54 96 V28" class="ill-fill"/><path d="M150 28 V96 L136 96 V28" class="ill-fill"/>
+    <path d="M136 50 A26 26 0 1 0 136 86 Z" transform="translate(-41 0)" class="ill-rim"/>
+    <text x="160" y="70" class="ill-lbl">1. Ø: mede pela parte redonda</text>
+    <text x="160" y="86" class="ill-lbl">2. plano: do plano ao lado redondo</text>
+    <text x="22" y="10" class="ill-lbl">paquímetro</text></svg>`,
+  flangeBolts: `<svg viewBox="0 0 300 120" aria-label="Medir o círculo de furação">
+    <circle cx="80" cy="60" r="48" class="ill-fill"/><circle cx="80" cy="60" r="6" class="ill-fill"/>
+    <circle cx="80" cy="28" r="5" class="ill-fill"/><circle cx="80" cy="92" r="5" class="ill-fill"/><circle cx="48" cy="60" r="5" class="ill-fill"/><circle cx="112" cy="60" r="5" class="ill-fill"/>
+    <path d="M80 23 V97" class="ill-dim"/><text x="140" y="44" class="ill-lbl">Círculo de furação = distância</text><text x="140" y="58" class="ill-lbl">entre os centros de dois furos</text><text x="140" y="72" class="ill-lbl">opostos (ou bordo a bordo</text><text x="140" y="86" class="ill-lbl">+ Ø de um furo).</text></svg>`,
+  wheelSize: `<svg viewBox="0 0 300 130" aria-label="Medir o tamanho da roda">
+    <rect x="70" y="40" width="160" height="50" rx="4" class="ill-fill"/><text x="150" y="69" text-anchor="middle" class="ill-lbl">chassis</text>
+    <circle cx="92" cy="65" r="34" class="ill-sil"/><circle cx="92" cy="65" r="24" class="ill-rim"/>
+    <path d="M40 31 V99 M36 31 H44 M36 99 H44" class="ill-dim"/><text x="30" y="68" text-anchor="end" class="ill-txt">Ø</text>
+    <path d="M140 31 H150 M140 40 H150 M146 31 V40" class="ill-dim"/><text x="154" y="38" class="ill-lbl">folga acima (robô invertível)</text>
+    <path d="M140 90 H150 M140 99 H150 M146 90 V99" class="ill-dim"/><text x="154" y="99" class="ill-lbl">folga abaixo = chão</text></svg>`,
+  thick: t => `<svg viewBox="0 0 120 64"><rect x="10" y="${32 - t * 2.4}" width="100" height="${t * 4.8}" rx="3" class="ill-sil"/><rect x="10" y="${32 - 8}" width="100" height="16" class="ill-rim"/><path d="M114 ${32 - t * 2.4} V24" class="ill-dim"/></svg>`,
+  profFlat: `<svg viewBox="0 0 120 64"><rect x="30" y="10" width="60" height="44" rx="2" class="ill-sil"/><rect x="30" y="22" width="60" height="20" class="ill-rim"/></svg>`,
+  profMoto: `<svg viewBox="0 0 120 64"><path d="M30 18 Q60 0 90 18 V46 Q60 64 30 46 Z" class="ill-sil"/><rect x="30" y="22" width="60" height="20" class="ill-rim"/></svg>`,
+  tread: {
+    'Liso': `<svg viewBox="0 0 120 64"><rect x="8" y="10" width="104" height="44" rx="3" class="ill-sil"/></svg>`,
+    'Ranhuras axiais': `<svg viewBox="0 0 120 64"><rect x="8" y="10" width="104" height="44" rx="3" class="ill-sil"/><g fill="currentColor" opacity=".75"><rect x="18" y="10" width="5" height="44"/><rect x="40" y="10" width="5" height="44"/><rect x="62" y="10" width="5" height="44"/><rect x="84" y="10" width="5" height="44"/></g></svg>`,
+    'Diagonais': `<svg viewBox="0 0 120 64"><rect x="8" y="10" width="104" height="44" rx="3" class="ill-sil"/><g fill="currentColor" opacity=".75"><path d="M14 54 L28 10 H34 L20 54Z"/><path d="M38 54 L52 10 H58 L44 54Z"/><path d="M62 54 L76 10 H82 L68 54Z"/><path d="M86 54 L100 10 H106 L92 54Z"/></g></svg>`,
+    'Em V (chevron)': `<svg viewBox="0 0 120 64"><rect x="8" y="10" width="104" height="44" rx="3" class="ill-sil"/><g fill="currentColor" opacity=".75"><path d="M16 10 L30 32 L16 54 H22 L36 32 L22 10Z"/><path d="M46 10 L60 32 L46 54 H52 L66 32 L52 10Z"/><path d="M76 10 L90 32 L76 54 H82 L96 32 L82 10Z"/></g></svg>`,
+    'Circunferenciais': `<svg viewBox="0 0 120 64"><rect x="8" y="10" width="104" height="44" rx="3" class="ill-sil"/><g fill="currentColor" opacity=".75"><rect x="8" y="23" width="104" height="4"/><rect x="8" y="37" width="104" height="4"/></g></svg>`,
+    'Blocos': `<svg viewBox="0 0 120 64"><rect x="8" y="10" width="104" height="44" rx="3" class="ill-sil"/><g fill="currentColor" opacity=".75"><rect x="26" y="10" width="5" height="44"/><rect x="56" y="10" width="5" height="44"/><rect x="86" y="10" width="5" height="44"/><rect x="8" y="30" width="104" height="4"/></g></svg>`,
+  },
+  rim: {
+    'Disco com furos de alívio': `<svg viewBox="0 0 120 64"><circle cx="60" cy="32" r="28" class="ill-rim"/><circle cx="60" cy="32" r="6" class="ill-fill"/><g class="ill-fill"><circle cx="60" cy="15" r="5"/><circle cx="76" cy="27" r="5"/><circle cx="70" cy="46" r="5"/><circle cx="50" cy="46" r="5"/><circle cx="44" cy="27" r="5"/></g></svg>`,
+    'Disco cheio': `<svg viewBox="0 0 120 64"><circle cx="60" cy="32" r="28" class="ill-rim"/><circle cx="60" cy="32" r="6" class="ill-fill"/></svg>`,
+    'Raios retos': `<svg viewBox="0 0 120 64"><circle cx="60" cy="32" r="28" class="ill-fill"/><circle cx="60" cy="32" r="22" class="ill-fill"/><g class="ill-rim"><circle cx="60" cy="32" r="8"/><rect x="57" y="4" width="6" height="22"/><rect x="57" y="4" width="6" height="22" transform="rotate(72 60 32)"/><rect x="57" y="4" width="6" height="22" transform="rotate(144 60 32)"/><rect x="57" y="4" width="6" height="22" transform="rotate(216 60 32)"/><rect x="57" y="4" width="6" height="22" transform="rotate(288 60 32)"/></g></svg>`,
+    'Raios inclinados': `<svg viewBox="0 0 120 64"><circle cx="60" cy="32" r="28" class="ill-fill"/><circle cx="60" cy="32" r="22" class="ill-fill"/><g class="ill-rim"><circle cx="60" cy="32" r="8"/><path d="M57 25 L70 7 L75 10 L63 26Z"/><path d="M57 25 L70 7 L75 10 L63 26Z" transform="rotate(72 60 32)"/><path d="M57 25 L70 7 L75 10 L63 26Z" transform="rotate(144 60 32)"/><path d="M57 25 L70 7 L75 10 L63 26Z" transform="rotate(216 60 32)"/><path d="M57 25 L70 7 L75 10 L63 26Z" transform="rotate(288 60 32)"/></g></svg>`,
+    'Flange para motor': `<svg viewBox="0 0 120 64"><circle cx="60" cy="32" r="28" class="ill-rim"/><circle cx="60" cy="32" r="9" class="ill-fill"/><g class="ill-fill"><circle cx="60" cy="16" r="3"/><circle cx="76" cy="32" r="3"/><circle cx="60" cy="48" r="3"/><circle cx="44" cy="32" r="3"/></g></svg>`,
+  },
+  classIcon: k => `<svg viewBox="0 0 120 64"><rect x="${k === 'antweight' ? 42 : k === 'hobby' ? 22 : 30}" y="${k === 'antweight' ? 30 : 22}" width="${k === 'antweight' ? 36 : k === 'hobby' ? 76 : 60}" height="${k === 'antweight' ? 16 : 26}" rx="3" class="ill-fill"/><circle cx="${k === 'antweight' ? 44 : k === 'hobby' ? 30 : 36}" cy="${k === 'antweight' ? 42 : 42}" r="${k === 'antweight' ? 9 : k === 'hobby' ? 16 : 13}" class="ill-sil"/><circle cx="${k === 'antweight' ? 76 : k === 'hobby' ? 90 : 84}" cy="42" r="${k === 'antweight' ? 9 : k === 'hobby' ? 16 : 13}" class="ill-sil"/></svg>`,
+};
+
+/* ---------------------------------------------------------------- passos */
+const card = (group, value, title, sub, svg) =>
+  `<button type="button" class="cardopt" data-group="${group}" data-value="${value}" aria-pressed="${String(W[group]) === String(value)}">${svg || ''}<b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
+const num = (key, label, step, unit = 'mm', min = 0) =>
+  `<label class="wfield"><span>${label}</span><span class="unit" data-unit="${unit}"><input type="number" data-key="${key}" step="${step}" min="${min}" value="${W[key]}"></span></label>`;
+const STEPS = [
+  {name: 'Robô', render: () => `
+    <div class="kicker">Passo 1 de 7</div><h2>Para que robô é a roda?</h2>
+    <p>A classe de peso dá os valores de partida. Nos próximos passos ajustas tudo às tuas medidas.</p>
+    <div class="cards two">${Object.entries(CLASSES).map(([k, c]) => card('cls', k, c.label, c.sub, SVG.classIcon(k))).join('')}</div>
+    <div class="tip"><b>Como funciona:</b> a jante é impressa (ou maquinada) e o pneu é vazado em silicone num molde impresso à volta dela.
+      Este assistente calcula as medidas técnicas (rasgos, furos, folgas, parafusos do molde) a partir das tuas respostas.</div>`},
+  {name: 'Eixo', render: () => `
+    <div class="kicker">Passo 2 de 7</div><h2>Como é o eixo do motor?</h2>
+    <p>Olha para a ponta do eixo e escolhe a forma.</p>
+    <div class="cards">${card('shaft', 'Redondo', 'Redondo', 'liso', SVG.shaftRound)}${card('shaft', 'D (com plano)', 'Em D', 'com uma face plana', SVG.shaftD)}${card('shaft', 'Hexagonal', 'Hexagonal', '6 faces', SVG.shaftHex)}</div>
+    <h3>Medidas do eixo</h3>
+    ${W.shaft === 'Hexagonal' ? num('shaftAF', 'Medida entre faces opostas', .05) : num('shaftD', 'Diâmetro (parte redonda)', .05)}
+    ${W.shaft === 'D (com plano)' ? num('shaftFlat', 'Do plano ao lado redondo', .05) : ''}
+    <details class="tip"><summary>Como medir com o paquímetro</summary>${SVG.caliperD}
+      <p>Aperta as pontas do paquímetro no eixo sem forçar e lê com uma casa decimal. Num eixo em D tira duas medidas:
+      o diâmetro na parte redonda e, depois, da face plana até ao lado redondo oposto. Ex.: Ø6 e 5.5 → plano de 0.5 mm.</p>
+      <p>Mede o eixo e não a ficha técnica: as tolerâncias variam de motor para motor.</p></details>
+    <h3>Como é que a roda fica presa ao motor?</h3>
+    <div class="cards">${card('fix', 'press', 'Só encaixe', 'o D/hexágono transmite a força; mais simples')}${card('fix', 'screw', 'Parafuso de aperto', 'grub screw a apertar no eixo; o cubo sai um pouco para fora')}${card('fix', 'flange', 'Flange do motor', 'aparafusada à campânula ou a um cubo com furos')}</div>
+    ${W.fix === 'flange' ? `<h3>Furos da flange</h3>${num('fN', 'N.º de furos', 1, '', 3)}${num('fD', 'Ø dos furos', .1)}${num('fC', 'Ø do círculo de furação', .5)}
+      <details class="tip"><summary>Como medir a furação</summary>${SVG.flangeBolts}<p>Para parafusos M3 usa furos de 3.2–3.4 mm.</p></details>` : ''}`},
+  {name: 'Tamanho', render: () => `
+    <div class="kicker">Passo 3 de 7</div><h2>Que tamanho tem a roda?</h2>
+    <p>Medidas finais do pneu, já com o silicone.</p>
+    ${num('tireD', 'Diâmetro exterior', .5)}${num('width', 'Largura', .5)}
+    <details class="tip"><summary>Como escolher o diâmetro</summary>${SVG.wheelSize}
+      <p>Mede o espaço da caixa da roda no chassis e deixa 1–2 mm de folga à volta. Num robô invertível a roda tem de sair
+      acima e abaixo do chassis (3–5 mm), para andar dos dois lados.</p></details>
+    <h3>Espessura do silicone</h3>
+    <div class="cards">${card('thick', 'fina', 'Fina · 5 mm', 'mais leve e precisa', SVG.thick(5))}${card('thick', 'media', 'Média · 7 mm', 'o equilíbrio habitual', SVG.thick(7))}${card('thick', 'grossa', 'Grossa · 9 mm', 'absorve mais impactos', SVG.thick(9))}</div>
+    <div class="calc" id="wCalcSize"></div>`},
+  {name: 'Pneu', render: () => `
+    <div class="kicker">Passo 4 de 7</div><h2>Que forma e piso queres no pneu?</h2>
+    <div class="cards two">${card('profile', 'Plano', 'Plano', 'máximo contacto com o chão; o mais comum', SVG.profFlat)}${card('profile', 'Arredondado (mota)', 'Arredondado', 'estilo mota; curva mais fácil', SVG.profMoto)}</div>
+    <h3>Piso</h3>
+    <div class="cards">${Object.keys(SVG.tread).map(k => card('tread', k, k, {'Liso': 'mais aderência em chão liso', 'Ranhuras axiais': 'tração para a frente', 'Diagonais': 'ajuda nas curvas', 'Em V (chevron)': 'tração forte num sentido', 'Circunferenciais': 'estável em linha reta', 'Blocos': 'tração em todas as direções'}[k], SVG.tread[k])).join('')}</div>
+    <div class="tip">Na maioria das arenas (chão liso de aço ou MDF), o pneu <b>liso</b> em silicone mole (Shore 20) é o que agarra mais. As ranhuras ajudam com pó ou sujidade.</div>`},
+  {name: 'Jante', render: () => `
+    <div class="kicker">Passo 5 de 7</div><h2>Como vais fazer a jante?</h2>
+    <div class="cards two">${card('made', 'print', 'Impressa em 3D', 'PETG, nylon ou PLA+')}${card('made', 'metal', 'Maquinada', 'alumínio, aço ou titânio')}</div>
+    <label class="wfield"><span>Material</span><select data-key="rimMat">${(W.made === 'metal' ? METALS : X.PRINT_MATS).map(m => `<option${m === W.rimMat ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+    ${W.fix === 'flange' ? '<p class="wnote">Como escolheste a flange do motor, a jante é um disco plano aparafusado à flange.</p>' : `
+    <h3>Tipo de jante</h3>
+    <div class="cards">${['Disco com furos de alívio', 'Disco cheio', 'Raios retos', 'Raios inclinados'].map(k => card('rimStyle', k, k.replace(' de alívio', ''), {'Disco com furos de alívio': 'robusta e leve', 'Disco cheio': 'a mais resistente', 'Raios retos': 'a mais leve', 'Raios inclinados': 'leve e absorve choques'}[k], SVG.rim[k])).join('')}</div>`}`},
+  {name: 'Molde', render: () => `
+    <div class="kicker">Passo 6 de 7</div><h2>Molde e parafusos</h2>
+    <p>O molde tem 4 peças impressas: base com pino central, anel em 2 metades e tampa com funis de vazamento. É apertado com parafusos.</p>
+    <h3>Parafusos que tens à mão</h3>
+    <div class="cards">${['M3', 'M4', 'M5'].map(b => card('bolt', b, b, b === 'M3' ? 'recomendado até ~65 mm' : b === 'M4' ? 'rodas grandes' : 'molde muito grande')).join('')}</div>
+    <label class="wfield"><span>Porca embutida na base</span><span><input type="checkbox" data-key="nutTrap"${W.nutTrap ? ' checked' : ''}></span></label>
+    <label class="wfield"><span>Material do molde</span><select data-key="moldMat">${X.PRINT_MATS.map(m => `<option${m === W.moldMat ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+    <div class="tip">Imprime o molde em PLA, com 3 paredes e 20% de enchimento. Põe desmoldante (vaselina ou spray) no molde, nunca na jante.</div>`},
+  {name: 'Revisão', render: () => `
+    <div class="kicker">Passo 7 de 7</div><h2>Revisão e ficheiros</h2>
+    <div class="review" id="wReview"></div>`},
+];
+
+/* ---------------------------------------------------------------- interface */
+let mode = 'manual';
+function setMode(m) {
+  mode = m;
+  $('modeWiz').setAttribute('aria-pressed', String(m === 'wizard'));
+  $('modeMan').setAttribute('aria-pressed', String(m === 'manual'));
+  $('wizard').hidden = m !== 'wizard';
+  $('manual').hidden = m !== 'manual';
+  try { if (!EMBEDDED) localStorage.setItem('roda-molde-mode', m); } catch (e) {}
+  if (m === 'wizard') { renderWizard(); applyWizard(); }
+}
+function applyWizard() {
+  P = deriveFromWizard(W);
+  writeForm(); $('preset').value = ''; save(); saveW(); scheduleBuild();
+}
+function renderWizard() {
+  const s = STEPS[W.step];
+  $('wSteps').innerHTML = STEPS.map((x, i) => `<li class="${i < W.step ? 'done' : i === W.step ? 'cur' : ''}" title="${x.name}" data-i="${i}"></li>`).join('');
+  $('wBody').innerHTML = s.render();
+  $('wPrev').disabled = W.step === 0;
+  $('wNext').textContent = W.step === STEPS.length - 1 ? 'Afinar no modo Manual →' : 'Seguinte →';
+  $('wBody').scrollTop = 0;
+  updateWizardInfo();
+}
+function updateWizardInfo() {
+  const c = $('wCalcSize');
+  if (c) {
+    const t = Math.min(THICK[W.thick] || 7, Math.max(3, W.tireD * .2));
+    c.textContent = `Jante: Ø${r05(W.tireD - 2 * t)} mm · silicone: ${t} mm à volta`;
+  }
+  const rv = $('wReview');
+  if (rv) renderReview(rv);
+}
+function renderReview(el) {
+  const errs = RWM.validateDetailed(P), s = RWM.summary(P, lastParts && lastP && JSON.stringify(lastP) === JSON.stringify(RWM.normalize(P)) ? lastParts : null);
+  const rows = [
+    ['Roda', `Ø${P.tireD} × ${P.width} mm`], ['Jante', `Ø${P.rimD} · ${P.rimStyle.toLowerCase()} · ${P.rimMat}`],
+    ['Eixo', `${P.boreType === 'D (com plano)' ? 'D' : P.boreType.toLowerCase()} ${P.boreS} mm${P.boreType === 'D (com plano)' ? ` (plano ${P.flatD})` : ''}${P.setScrew ? ` + aperto ${P.setScrewSize}` : ''}`],
+    ['Pneu', `${P.profile === 'Plano' ? 'plano' : 'arredondado'} · piso ${P.treadType.toLowerCase()}`],
+    ['Silicone', s.siliconeVolumeMl ? `${s.siliconeVolumeMl} mL (prepara ~${Math.round(s.siliconePrepareMl)} mL)` : `${s.siliconeThicknessMm} mm de espessura`],
+    ['Parafusos do molde', s.bolts ? `${s.bolts.count} × ${s.bolts.size} × ${s.bolts.lengthMm} mm` : '—'],
+  ];
+  el.innerHTML = '';
+  if (errs.length) {
+    const p = document.createElement('p'); p.className = 'status err'; p.textContent = 'Ainda há um ajuste a fazer:'; el.appendChild(p);
+    const ul = document.createElement('ul'); ul.className = 'errs'; renderErrors(ul, errs); el.appendChild(ul);
+  } else {
+    const p = document.createElement('p'); p.className = 'status ok'; p.textContent = 'Tudo certo. Recomendo começar pelo teste do cubo.'; el.appendChild(p);
+  }
+  const dl = document.createElement('dl');
+  for (const [k, v] of rows) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); }
+  el.appendChild(dl);
+  const btns = document.createElement('div'); btns.className = 'btns';
+  const b1 = document.createElement('button'); b1.className = 'btn'; b1.type = 'button'; b1.textContent = '1 · Descarregar o teste do cubo (imprime e experimenta no eixo)';
+  b1.onclick = () => downloadHubTest(); b1.disabled = errs.length > 0;
+  const b2 = document.createElement('button'); b2.className = 'btn primary'; b2.type = 'button'; b2.textContent = '2 · Descarregar tudo (.zip com os STL)';
+  b2.onclick = () => downloadZip(); b2.disabled = errs.length > 0;
+  btns.append(b1, b2); el.appendChild(btns);
+  const n = document.createElement('p'); n.className = 'wnote';
+  n.textContent = 'Se o teste do cubo ficar apertado ou largo, volta ao passo 2 (a folga é ajustada no modo Manual, em Jante › Folga no furo).';
+  el.appendChild(n);
+}
+// eventos do assistente (delegação)
+$('wBody').addEventListener('click', ev => {
+  const b = ev.target.closest('.cardopt'); if (!b) return;
+  const g = b.dataset.group; let v = b.dataset.value;
+  W[g] = v;
+  if (g === 'cls') { const c = CLASSES[v]; Object.assign(W, {tireD: c.tireD, width: c.width, shaft: c.shaft, shaftD: c.shaftD, shaftFlat: c.shaftFlat, bolt: c.bolt}); }
+  if (g === 'made') W.rimMat = v === 'metal' ? 'Alumínio 6061' : 'PETG';
+  renderWizard(); applyWizard();
+});
+$('wBody').addEventListener('input', ev => {
+  const el = ev.target, k = el.dataset && el.dataset.key; if (!k) return;
+  if (el.type === 'checkbox') W[k] = el.checked;
+  else if (el.tagName === 'SELECT') W[k] = el.value;
+  else { const v = parseFloat(el.value); if (!isFinite(v) || v <= 0) return; W[k] = v; }
+  updateWizardInfo(); applyWizard();
+});
+$('wSteps').addEventListener('click', ev => { const li = ev.target.closest('li'); if (!li) return; W.step = +li.dataset.i; saveW(); renderWizard(); });
+$('wPrev').onclick = () => { if (W.step > 0) { W.step--; saveW(); renderWizard(); } };
+$('wNext').onclick = () => { if (W.step < STEPS.length - 1) { W.step++; saveW(); renderWizard(); } else setMode('manual'); };
+$('modeWiz').onclick = () => setMode('wizard');
+$('modeMan').onclick = () => setMode('manual');
+// a revisão atualiza quando a geometria fica pronta; as ligações dos erros passam para o modo Manual
+const _goToField = goToField;
+goToField = function (id) { if (mode !== 'manual') setMode('manual'); _goToField(id); };
+const _renderSummary = renderSummary;
+renderSummary = function (errs, parts) { _renderSummary(errs, parts); if (mode === 'wizard') updateWizardInfo(); };
+
+// modo inicial: ?mode=wizard|manual; quem nunca usou começa no assistente
+(function initMode() {
+  let m = (QS.get('mode') || '').toLowerCase();
+  if (!m) { try { m = localStorage.getItem('roda-molde-mode') || ''; } catch (e) {} }
+  if (!m) { let had = false; try { had = !!localStorage.getItem(STORE_KEY); } catch (e) {} m = had || [...QS.keys()].some(k => k in PARAMS || k === 'preset') ? 'manual' : 'wizard'; }
+  mode = m === 'wizard' ? 'wizard' : 'manual';
+  try { if (!EMBEDDED) localStorage.setItem('roda-molde-mode', mode); } catch (e) {}
+  $('modeWiz').setAttribute('aria-pressed', String(mode === 'wizard'));
+  $('modeMan').setAttribute('aria-pressed', String(mode === 'manual'));
+  $('wizard').hidden = mode !== 'wizard'; $('manual').hidden = mode !== 'manual';
+  if (mode === 'wizard') { renderWizard(); applyWizard(); }
+})();
+</script>
+
