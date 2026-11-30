@@ -1,0 +1,13 @@
+{
+	"autodeskProduct": "Fusion",
+	"type": "addin",
+	"id": "3b8f2d6e-8c1a-4f7b-a5e2-9d4c6b1f0a37",
+	"author": "",
+	"description": {
+		"": "Roda para robo de combate: jante parametrica para impressao 3D + molde (base, anel, tampa) para vazar o pneu em silicone."
+	},
+	"version": "1.0.0",
+	"runOnStartup": true,
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}

@@ -1,0 +1,51 @@
+# Roda + Molde (robô de combate)
+
+Gerador paramétrico de rodas para robôs de combate com **pneu em silicone vazado**:
+a jante (impressa em 3D ou maquinada) e o **molde de 4 peças** para vazar o pneu à volta dela.
+
+Duas formas de usar:
+
+| | |
+|---|---|
+| **Add-in do Autodesk Fusion** (`RobotWheelMold.py`) | Cria tudo dentro do Fusion: componentes, materiais, parafusos, massas e exportação STL. |
+| **Versão web** (`web/index.html`) | Corre no navegador, sem instalar nada: parâmetros, visualizador 3D com corte e vista explodida, e descarga de um `.zip` com os STL. |
+
+## O que gera
+
+- **Jante:** 5 tipos (disco com furos de alívio, disco cheio, raios retos, raios inclinados, flange para motor). Furo do eixo redondo, hexagonal ou em D, furos de fixação, parafuso de aperto (grub screw) e material (alumínio, aço, titânio, PLA, PETG, …).
+- **Fixação do pneu à jante:** rasgos em fechadura que atravessam o aro, furos radiais cegos na parede do aro (em filas, alinhadas ou desencontradas), abas laterais, dentes e canal.
+- **Pneu:** perfil plano ou arredondado (estilo mota), chanfro nas bordas e 6 padrões de piso (liso, axial, diagonal, em V, circunferencial, blocos).
+- **Molde:** base com ressalto de centragem e pino com a forma do eixo, anel inteiro ou em 2 metades, tampa com funis de vazamento e respiros (incluindo um por cima de cada rasgo), parafusos de fecho com comprimento comercial calculado e porca opcionalmente embutida.
+- **Contas:** volume de silicone, massa da jante e da roda completa, filamento do molde e lista de material (parafusos DIN 912, porcas DIN 934, anilhas DIN 125).
+
+## Add-in do Fusion
+
+1. Copia esta pasta para `%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns\RobotWheelMold` (Windows) ou `~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns/RobotWheelMold` (macOS).
+2. No Fusion: **Utilities → Add-Ins → Scripts and Add-Ins**, separador **Add-Ins**, escolhe `RobotWheelMold` e **Run**. Opcional: ativa *Run on Startup*.
+3. O comando aparece em **Solid → Create → Roda + Molde (Robô)** e no painel **ADD-INS**.
+
+Funciona em documentos *Part* (todas as peças como corpos) e *Assembly* (um componente por peça).
+O ficheiro `log.txt`, criado ao lado do add-in, regista cada passo e os tempos, para diagnóstico.
+
+## Versão web
+
+**Usa online:** https://dvdduarte.github.io/robot-wheel-mold/web/
+
+Também podes abrir `web/index.html` num navegador moderno. Precisa de internet para carregar o three.js e a JSCAD a partir de CDN.
+Os parâmetros usam as mesmas chaves do add-in. O botão **Parâmetros para o add-in (.json)** gera um
+`last_settings.json` que podes pôr na pasta do add-in para o Fusion abrir com os mesmos valores.
+
+## Materiais recomendados
+
+- **Molde:** PLA (3 perímetros, 20% de enchimento). Usa desmoldante no molde, nunca na jante.
+- **Jante:** PETG, PLA+ ou nylon para imprimir; alumínio 6061/7075 para maquinar.
+- **Silicone:** silicone de moldagem 1:1 de dureza Shore 20–30A. Faz primeiro um teste de cura sobre uma peça impressa com o mesmo filamento.
+
+## Documentação
+
+`docs/guia-manual.html` explica como modelar a mesma roda à mão, só com as ferramentas do Fusion
+([ver online](https://dvdduarte.github.io/robot-wheel-mold/docs/guia-manual.html)).
+
+## Licença
+
+MIT. Ver [LICENSE](LICENSE).

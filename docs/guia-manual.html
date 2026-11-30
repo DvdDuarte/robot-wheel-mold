@@ -1,0 +1,488 @@
+<title>Roda e Molde no Fusion</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: oficina técnica — índice fixo à esquerda, folhas de passos com desenhos em corte à direita */
+:root {
+  --bg: #f2f4f6;
+  --paper: #ffffff;
+  --ink: #17212b;
+  --muted: #5a6875;
+  --line: #d5dce3;
+  --accent: #d9622b;        /* laranja de silicone */
+  --rim: #2f6db3;           /* PLA azul da jante */
+  --rim-soft: #cfe0f3;
+  --sil: #f0a24a;
+  --sil-soft: #fbe2c2;
+  --mold: #8b97a3;
+  --mold-soft: #e3e8ed;
+  --code-bg: #eef1f4;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171d; --paper: #1a2129; --ink: #e6ebf0; --muted: #9aa7b4; --line: #2c3640;
+    --accent: #f08a4f; --rim: #6fa5e6; --rim-soft: #1f3550; --sil: #f3b064; --sil-soft: #4a3418;
+    --mold: #7d8a97; --mold-soft: #262f39; --code-bg: #222b35; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171d; --paper: #1a2129; --ink: #e6ebf0; --muted: #9aa7b4; --line: #2c3640;
+  --accent: #f08a4f; --rim: #6fa5e6; --rim-soft: #1f3550; --sil: #f3b064; --sil-soft: #4a3418;
+  --mold: #7d8a97; --mold-soft: #262f39; --code-bg: #222b35; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 15.5px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px;
+  display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start;
+  font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+nav.toc b { font-family: var(--f-display); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+nav.toc a { color: var(--ink); text-decoration: none; padding: 4px 10px; border-left: 2px solid var(--line); }
+nav.toc a:hover, nav.toc a:focus-visible { border-left-color: var(--accent); color: var(--accent); outline: none; }
+@media (max-width: 900px) { nav.toc { position: static; flex-direction: row; flex-wrap: wrap; }
+  nav.toc b { width: 100%; } nav.toc a { border-left: 0; border-bottom: 2px solid var(--line); } }
+main { min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+header h1 { font-family: var(--f-display); font-size: clamp(30px, 4.4vw, 44px); line-height: 1.1; margin: 0 0 12px; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 66ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--ink); display: inline-block; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 26px clamp(16px, 3vw, 32px); scroll-margin-top: 20px; }
+section h2 { font-family: var(--f-display); font-size: 24px; margin: 0 0 4px; display: flex; gap: 12px; align-items: baseline; text-wrap: balance; }
+section h2 .n { font-family: var(--f-mono); font-size: 14px; color: var(--accent); font-weight: 500; }
+section > p.lead { color: var(--muted); margin: 0 0 18px; max-width: 70ch; }
+h3 { font-family: var(--f-display); font-size: 17px; margin: 22px 0 8px; }
+ol.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
+ol.steps li::marker { font-family: var(--f-mono); color: var(--muted); }
+ul { max-width: 78ch; }
+code, .p { font-family: var(--f-mono); font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.p { color: var(--accent); }
+.menu { font-family: var(--f-body); font-weight: 600; white-space: nowrap; }
+.menu i { font-style: normal; color: var(--muted); font-weight: 400; padding: 0 3px; }
+kbd { font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--paper); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+figure { margin: 6px 0 0; }
+figure .svgbox { overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+figure svg { display: block; width: 100%; height: auto; min-width: 320px; }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 14px; width: 100%; min-width: 520px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--f-display); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+td.v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { border-left: 3px solid var(--accent); background: var(--code-bg); padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0 0; max-width: 78ch; font-size: 14.5px; }
+.treads { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 8px; }
+.treads figure { margin: 0; }
+.treads svg { min-width: 0; }
+/* SVG */
+.s-ink { stroke: var(--ink); fill: none; stroke-width: 1.2; }
+.s-thin { stroke: var(--muted); fill: none; stroke-width: .8; }
+.s-dash { stroke: var(--muted); fill: none; stroke-width: .9; stroke-dasharray: 4 3; }
+.s-axis { stroke: var(--accent); fill: none; stroke-width: .9; stroke-dasharray: 10 3 2 3; }
+.f-rim { fill: var(--rim-soft); stroke: var(--rim); stroke-width: 1.2; }
+.f-sil { fill: var(--sil-soft); stroke: var(--sil); stroke-width: 1.2; }
+.f-mold { fill: url(#hatch); stroke: var(--mold); stroke-width: 1.1; }
+.f-bg { fill: var(--bg); stroke: var(--rim); stroke-width: 1.2; }
+.f-groove { fill: var(--ink); opacity: .82; }
+.f-tread { fill: var(--sil-soft); stroke: var(--sil); stroke-width: 1; }
+.t { fill: var(--ink); font: 500 11px var(--f-body); }
+.tm { fill: var(--muted); font: 10.5px var(--f-mono); }
+.ta { fill: var(--accent); font: 500 10.5px var(--f-mono); }
+.hl { stroke: var(--muted); stroke-width: .7; fill: none; }
+.hatch-l { stroke: var(--mold); stroke-width: .8; }
+.mold-bg { fill: var(--mold-soft); }
+a { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Índice">
+    <b>Passos</b>
+    <a href="#parametros">0 · Parâmetros</a>
+    <a href="#jante">1 · Jante</a>
+    <a href="#pneu">2 · Pneu e piso</a>
+    <a href="#molde">3 · Molde</a>
+    <a href="#exportar">4 · Verificar e exportar</a>
+    <a href="#truques">Truques</a>
+  </nav>
+
+  <main>
+    <header>
+      <h1>Roda de robô com pneu de silicone, à mão no Fusion</h1>
+      <p>Guia passo a passo para modelar a jante impressa em 3D, o pneu em silicone e o molde de 4 peças, só com as ferramentas do Fusion. Os valores são os da roda do Beetle 1.5 kg (Ø64 × 18 mm, jante Ø48). Os menus estão com os nomes em inglês, como aparecem no Fusion.</p>
+      <div class="legend" aria-label="Legenda dos desenhos">
+        <span><i class="sw" style="background:var(--rim-soft);border-color:var(--rim)"></i>Jante (PLA/PETG)</span>
+        <span><i class="sw" style="background:var(--sil-soft);border-color:var(--sil)"></i>Pneu (silicone)</span>
+        <span><i class="sw" style="background:var(--mold-soft);border-color:var(--mold)"></i>Molde (impresso)</span>
+        <span><svg width="26" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" class="s-axis"/></svg>Eixo da roda (Z)</span>
+      </div>
+    </header>
+
+    <section aria-labelledby="h-corte">
+      <h2 id="h-corte">O que vamos construir</h2>
+      <p class="lead">Corte pelo eixo da roda montada no molde, com a jante presa no pino central, o silicone à volta e o molde fechado. O corte passa por dois furos radiais, por isso vês o silicone a entrar neles.</p>
+      <figure>
+        <div class="svgbox">
+        <svg viewBox="0 0 640 250" role="img" aria-label="Corte da roda no molde: base, anel, tampa, jante, pneu, pino central">
+          <defs>
+            <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" class="mold-bg"/>
+              <line x1="0" y1="0" x2="0" y2="6" class="hatch-l"/>
+            </pattern>
+          </defs>
+          <!-- escala: 1 mm = 5 px; centro x=230, z=0 em y=125 -->
+          <g transform="translate(230 125)">
+            <!-- molde: base, ressalto, anel, tampa, ressalto -->
+            <path class="f-mold" d="M-210 60 H210 V80 H-210 Z"/>
+            <path class="f-mold" d="M-159 45 H159 V60 H-159 Z"/>
+            <path class="f-mold" d="M160 -60 H210 V60 H160 Z"/>
+            <path class="f-mold" d="M-210 -60 H-160 V60 H-210 Z"/>
+            <path class="f-mold" d="M-210 -80 H210 V-60 H-210 Z"/>
+            <path class="f-mold" d="M-159 -60 H159 V-45 H-159 Z"/>
+            <!-- pino central (faz parte da base) -->
+            <rect x="-9" y="-80" width="18" height="140" class="f-mold"/>
+            <!-- pneu (silicone) -->
+            <path class="f-sil" d="M120 -45 H160 V45 H120 Z M-160 -45 H-120 V45 H-160 Z"/>
+            <!-- furos radiais cheios de silicone (z = ±3 mm, Ø2.5, 3 mm de fundo) -->
+            <path class="f-sil" d="M105 -21 H121 V-9 H105 Z M105 9 H121 V21 H105 Z M-121 -21 H-105 V-9 H-121 Z M-121 9 H-105 V21 H-121 Z"/>
+            <!-- jante: aro, disco, cubo -->
+            <path class="f-rim" d="M80 -45 H120 V-21 H105 V-9 H120 V9 H105 V21 H120 V45 H80 V10 H30 V45 H10 V-45 H30 V-10 H80 Z"/>
+            <path class="f-rim" d="M-80 -45 H-120 V-21 H-105 V-9 H-120 V9 H-105 V21 H-120 V45 H-80 V10 H-30 V45 H-10 V-45 H-30 V-10 H-80 Z"/>
+            <!-- furo de vazamento com funil -->
+            <path d="M127 -45 V-68 L116 -80 H164 L153 -68 V-45 Z" style="fill:var(--bg);stroke:none"/>
+            <path d="M127 -45 V-68 L116 -80 M153 -45 V-68 L164 -80" class="s-ink"/>
+            <!-- parafusos -->
+            <path d="M185 -80 V80 M-185 -80 V80" class="s-dash"/>
+            <!-- eixo -->
+            <line x1="0" y1="-100" x2="0" y2="100" class="s-axis"/>
+            <!-- cotas -->
+            <path d="M120 98 V88 M160 98 V88 M120 94 H160" class="hl"/>
+            <text x="140" y="110" text-anchor="middle" class="tm">8 mm</text>
+            <path d="M-222 -45 H-214 M-222 45 H-214 M-218 -45 V45" class="hl"/>
+            <text x="-226" y="4" text-anchor="end" class="tm">18</text>
+          </g>
+          <!-- legendas -->
+          <g class="t">
+            <path d="M396 51 H460" class="hl"/><text x="466" y="55">Tampa · funil de vazamento</text>
+            <path d="M440 96 H460" class="hl"/><text x="466" y="100">Anel (2 metades)</text>
+            <path d="M370 130 H460" class="hl"/><text x="466" y="134">Pneu em silicone</text>
+            <path d="M346 140 L360 160 H460" class="hl"/><text x="466" y="164">Silicone nos furos radiais</text>
+            <path d="M300 188 L320 196 H460" class="hl"/><text x="466" y="200">Jante (aro, disco, cubo)</text>
+            <path d="M420 195 V218 H460" class="hl"/><text x="466" y="222">Base com ressalto</text>
+            <path d="M239 60 L260 238 H460" class="hl"/><text x="466" y="242">Pino central (encaixa no furo em D)</text>
+          </g>
+        </svg>
+        </div>
+        <figcaption>Escala 5:1 em relação a milímetros. O ressalto da base e da tampa entra 3 mm no anel e fecha a cavidade exatamente nas faces da jante.</figcaption>
+      </figure>
+    </section>
+
+    <section id="parametros" aria-labelledby="h0">
+      <h2 id="h0"><span class="n">0</span>Parâmetros</h2>
+      <p class="lead">Cria tudo a partir de parâmetros. Assim, quando quiseres outra roda, mudas um número e o modelo inteiro atualiza-se.</p>
+      <ol class="steps">
+        <li>Confirma que o design está em modo paramétrico: tem de haver uma <b>Timeline</b> no fundo do ecrã.</li>
+        <li><span class="menu">Modify <i>›</i> Change Parameters</span>, carrega no <b>+</b> de <i>User Parameters</i> e cria a tabela abaixo.</li>
+        <li>A partir daqui, em vez de números, escreve os nomes nas cotas e nas extrusões, por exemplo <code>janteD - 2*aroT</code>.</li>
+      </ol>
+      <div class="tablebox" style="margin-top:16px">
+        <table>
+          <thead><tr><th>Nome</th><th>Valor</th><th>O que é</th></tr></thead>
+          <tbody>
+            <tr><td><span class="p">pneuD</span></td><td class="v">64 mm</td><td>Ø exterior do pneu (no meio, se for de mota)</td></tr>
+            <tr><td><span class="p">largura</span></td><td class="v">18 mm</td><td>Largura da roda = largura da jante</td></tr>
+            <tr><td><span class="p">janteD</span></td><td class="v">48 mm</td><td>Ø exterior da jante; o silicone fica com (64 − 48)/2 = 8 mm</td></tr>
+            <tr><td><span class="p">aroT</span></td><td class="v">8 mm</td><td>Espessura radial do aro (tem de ser maior que os rasgos e os furos)</td></tr>
+            <tr><td><span class="p">discoT</span></td><td class="v">4 mm</td><td>Espessura do disco central</td></tr>
+            <tr><td><span class="p">cuboD</span></td><td class="v">12 mm</td><td>Ø do cubo</td></tr>
+            <tr><td><span class="p">eixoD</span> / <span class="p">planoD</span></td><td class="v">4 / 0.5 mm</td><td>Eixo do motor em D e profundidade do plano</td></tr>
+            <tr><td><span class="p">rasgoN</span></td><td class="v">10</td><td>N.º de rasgos em fechadura</td></tr>
+            <tr><td><span class="p">pescoco</span> / <span class="p">bulbo</span></td><td class="v">2 / 3.5 mm</td><td>Largura do pescoço e Ø do fundo redondo do rasgo</td></tr>
+            <tr><td><span class="p">rasgoProf</span></td><td class="v">4 mm</td><td>Do Ø da jante até ao centro do fundo redondo</td></tr>
+            <tr><td><span class="p">furoD</span> / <span class="p">furoProf</span></td><td class="v">2.5 / 3 mm</td><td>Furos radiais na parede do aro</td></tr>
+            <tr><td><span class="p">queda</span></td><td class="v">3 mm</td><td>Só para pneu de mota: quanto o raio diminui nas bordas</td></tr>
+            <tr><td><span class="p">sulcoN</span> / <span class="p">sulcoW</span> / <span class="p">sulcoProf</span></td><td class="v">14 / 2.5 / 1.5 mm</td><td>Ranhuras do piso: número, largura e profundidade</td></tr>
+            <tr><td><span class="p">parede</span></td><td class="v">10 mm</td><td>Espessura do anel do molde</td></tr>
+            <tr><td><span class="p">baseT</span> / <span class="p">ressalto</span></td><td class="v">4 / 3 mm</td><td>Placa da base/tampa e altura do ressalto de centragem</td></tr>
+            <tr><td><span class="p">folga</span></td><td class="v">0.2 mm</td><td>Folga entre peças impressas</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Vou usar sempre o <b>plano XY no meio da largura</b> da roda, com o eixo da roda em Z. Por isso quase todas as extrusões são <b>Symmetric</b> com <b>Whole Length</b>: a peça cresce igual para os dois lados.</p>
+    </section>
+
+    <section id="jante" aria-labelledby="h1">
+      <h2 id="h1"><span class="n">1</span>Jante</h2>
+      <p class="lead">Aro, disco e cubo, depois os cortes. Cada corte repetido à volta faz-se uma vez e depois com um <i>Circular Pattern</i>.</p>
+
+      <div class="grid2">
+        <div>
+          <h3>1.1 Aro, disco e cubo</h3>
+          <ol class="steps">
+            <li><span class="menu">Create Sketch</span> no plano <b>XY</b>. Desenha 3 círculos na origem com <kbd>C</kbd>: <code>janteD</code>, <code>janteD - 2*aroT</code> e <code>cuboD</code>. <span class="menu">Finish Sketch</span>.</li>
+            <li><kbd>E</kbd> Extrude do anel exterior: Symmetric, <code>largura</code>, <b>New Body</b>. Muda o nome do corpo para <b>Jante</b>.</li>
+            <li><kbd>E</kbd> do anel do meio: Symmetric, <code>discoT</code>, <b>Join</b>.</li>
+            <li><kbd>E</kbd> do círculo do cubo: Symmetric, <code>largura</code>, <b>Join</b>.</li>
+          </ol>
+
+          <h3>1.2 Furo do eixo em D</h3>
+          <ol class="steps">
+            <li>Sketch no XY: círculo <code>eixoD</code> na origem e uma linha vertical a cortá-lo.</li>
+            <li>Cota da origem à linha (<kbd>D</kbd>): <code>eixoD/2 - planoD</code>.</li>
+            <li><kbd>T</kbd> Trim do arco pequeno. <kbd>E</kbd> <b>Cut</b>, Symmetric, extensão <b>All</b>.</li>
+          </ol>
+
+          <h3>1.3 Furos de alívio</h3>
+          <ol class="steps">
+            <li>Círculo Ø7 no disco, a meio caminho entre o cubo e o aro. <kbd>E</kbd> Cut, All.</li>
+            <li><span class="menu">Create <i>›</i> Pattern <i>›</i> Circular Pattern</span>: Type <b>Features</b>, escolhe o corte, Axis = eixo Z, Quantity 5.</li>
+          </ol>
+        </div>
+        <figure>
+          <div class="svgbox">
+          <svg viewBox="0 0 300 300" role="img" aria-label="Vista de cima da jante com 10 rasgos em fechadura, 5 furos de alívio e furo em D">
+            <defs>
+              <g id="key"><rect x="80" y="-4" width="22" height="8" class="f-bg" style="stroke:none"/><circle cx="80" cy="0" r="7" class="f-bg"/><path d="M80 -4 H97 M80 4 H97" style="stroke:var(--rim);stroke-width:1.2"/></g>
+              <g id="rh"><rect x="84" y="-5" width="12" height="10" class="s-dash"/></g>
+              <circle id="lh" cx="44" cy="0" r="14" class="f-bg"/>
+            </defs>
+            <g transform="translate(150 150)">
+              <circle r="96" class="f-rim"/>
+              <circle r="64" class="s-thin" style="stroke:var(--rim)"/>
+              <circle r="24" class="s-thin" style="stroke:var(--rim)"/>
+              <use href="#key"/><use href="#key" transform="rotate(36)"/><use href="#key" transform="rotate(72)"/><use href="#key" transform="rotate(108)"/><use href="#key" transform="rotate(144)"/><use href="#key" transform="rotate(180)"/><use href="#key" transform="rotate(216)"/><use href="#key" transform="rotate(252)"/><use href="#key" transform="rotate(288)"/><use href="#key" transform="rotate(324)"/>
+              <use href="#rh" transform="rotate(18)"/><use href="#rh" transform="rotate(54)"/><use href="#rh" transform="rotate(90)"/><use href="#rh" transform="rotate(126)"/><use href="#rh" transform="rotate(162)"/><use href="#rh" transform="rotate(198)"/><use href="#rh" transform="rotate(234)"/><use href="#rh" transform="rotate(270)"/><use href="#rh" transform="rotate(306)"/><use href="#rh" transform="rotate(342)"/>
+              <use href="#lh" transform="rotate(36)"/><use href="#lh" transform="rotate(108)"/><use href="#lh" transform="rotate(180)"/><use href="#lh" transform="rotate(252)"/><use href="#lh" transform="rotate(324)"/>
+              <path d="M8 -6 A8 8 0 1 0 8 6 Z" class="f-bg"/>
+              <line x1="0" y1="0" x2="128" y2="0" class="s-axis"/>
+              <line x1="0" y1="0" x2="121.7" y2="39.5" class="s-axis"/>
+              <path d="M118 0 A118 118 0 0 1 112.2 36.5" class="hl"/>
+              <text x="124" y="24" class="ta">18°</text>
+            </g>
+            <text x="12" y="20" class="tm">Ø48 jante · 10 rasgos a 36°</text>
+            <text x="12" y="290" class="tm">tracejado = furos radiais (a 18°)</text>
+          </svg>
+          </div>
+          <figcaption>Vista de cima. Os furos radiais (tracejado) ficam a meio caminho entre dois rasgos, a <code>180°/rasgoN</code>.</figcaption>
+        </figure>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <h3>1.4 Rasgos em fechadura</h3>
+          <ol class="steps">
+            <li>Sketch no <b>XY</b>: círculo Ø<code>bulbo</code> com o centro no eixo X, a <code>janteD/2 - rasgoProf</code> da origem.</li>
+            <li>Duas linhas paralelas ao eixo X, afastadas <code>pescoco</code> e centradas nele (usa a restrição <b>Symmetry</b>), do círculo até um pouco <b>para fora</b> do Ø da jante. Fecha com uma linha lá fora.</li>
+            <li><kbd>E</kbd> <b>Cut</b>, Symmetric, All: o rasgo atravessa a largura toda.</li>
+            <li><b>Circular Pattern</b> (Features) do corte, Quantity <code>rasgoN</code>.</li>
+          </ol>
+          <p class="note">O fundo redondo tem de ser pelo menos 0.4 mm mais largo que o pescoço. É isso que tranca o silicone: ele enche o fundo e não consegue sair pelo pescoço.</p>
+        </div>
+        <figure>
+          <div class="svgbox">
+          <svg viewBox="0 0 300 200" role="img" aria-label="Detalhe do rasgo em fechadura com cotas de pescoço, fundo e profundidade">
+            <!-- 1 mm = 18 px; Ø jante na horizontal y=40 -->
+            <path d="M20 40 H280" style="stroke:var(--rim);stroke-width:1.4"/>
+            <path d="M20 40 V190 H280 V40" class="f-rim" style="stroke:none"/>
+            <path d="M132 30 V108 A31.5 31.5 0 1 0 168 108 V30 Z" class="f-bg"/>
+            <path d="M132 40 V108 M168 40 V108" style="stroke:var(--rim);stroke-width:1.4"/>
+            <circle cx="150" cy="112" r="2" style="fill:var(--accent)"/>
+            <!-- cotas -->
+            <path d="M132 20 V14 M168 20 V14 M132 17 H168" class="hl"/><text x="150" y="11" text-anchor="middle" class="ta">pescoco 2</text>
+            <path d="M118.5 112 H100 M181.5 112 H200" class="hl"/><path d="M118.5 160 V170 M181.5 160 V170 M118.5 166 H181.5" class="hl"/><text x="150" y="182" text-anchor="middle" class="ta">bulbo Ø3.5</text>
+            <path d="M230 40 H246 M200 112 H246 M240 40 V112" class="hl"/><text x="250" y="80" class="ta">rasgoProf</text><text x="250" y="93" class="ta">4</text>
+            <text x="24" y="33" class="tm">Ø exterior da jante</text>
+          </svg>
+          </div>
+          <figcaption>Perfil do rasgo no sketch, ampliado. A cota <code>rasgoProf</code> vai até ao centro do círculo.</figcaption>
+        </figure>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <h3>1.5 Furos radiais na parede do aro</h3>
+          <ol class="steps">
+            <li><span class="menu">Construct <i>›</i> Tangent Plane</span>: clica na face cilíndrica exterior do aro. Em <i>Reference Plane</i> escolhe <b>XZ</b> e em <i>Angle</i> escreve <code>180 deg / rasgoN</code>. O plano fica entre dois rasgos.</li>
+            <li>Sketch nesse plano: 2 <b>Points</b> na linha vertical do meio, a <code>largura/6</code> acima e abaixo do centro (2 filas).</li>
+            <li><span class="menu">Create <i>›</i> Hole</span>: escolhe os pontos, Extents <b>Distance</b> <code>furoProf</code>, Ø <code>furoD</code>, Drill point <b>Flat</b>.</li>
+            <li><b>Circular Pattern</b> do Hole, Quantity <code>rasgoN</code>.</li>
+          </ol>
+          <p class="note">Para <b>desencontrar as filas</b>, faz cada fila num Tangent Plane diferente, com ângulos <code>180deg/rasgoN − 8deg</code> e <code>180deg/rasgoN + 8deg</code>. Assim as duas filas continuam afastadas dos rasgos. Rodar uma fila meio passo põe-na em cima dos rasgos.</p>
+        </div>
+        <figure>
+          <div class="svgbox">
+          <svg viewBox="0 0 300 170" role="img" aria-label="Parede do aro planificada: rasgos verticais e duas filas de furos entre eles, normal e desencontrado">
+            <text x="10" y="16" class="tm">filas alinhadas</text>
+            <text x="160" y="16" class="tm">filas desencontradas</text>
+            <g transform="translate(10 26)">
+              <rect width="130" height="130" class="f-rim"/>
+              <rect x="-1" y="0" width="10" height="130" class="f-bg" style="stroke:none"/><rect x="60" y="0" width="10" height="130" class="f-bg" style="stroke:none"/><rect x="121" y="0" width="10" height="130" class="f-bg" style="stroke:none"/>
+              <circle cx="35" cy="43" r="8" class="f-bg"/><circle cx="35" cy="87" r="8" class="f-bg"/><circle cx="96" cy="43" r="8" class="f-bg"/><circle cx="96" cy="87" r="8" class="f-bg"/>
+            </g>
+            <g transform="translate(160 26)">
+              <rect width="130" height="130" class="f-rim"/>
+              <rect x="-1" y="0" width="10" height="130" class="f-bg" style="stroke:none"/><rect x="60" y="0" width="10" height="130" class="f-bg" style="stroke:none"/><rect x="121" y="0" width="10" height="130" class="f-bg" style="stroke:none"/>
+              <circle cx="27" cy="43" r="8" class="f-bg"/><circle cx="43" cy="87" r="8" class="f-bg"/><circle cx="88" cy="43" r="8" class="f-bg"/><circle cx="104" cy="87" r="8" class="f-bg"/>
+            </g>
+          </svg>
+          </div>
+          <figcaption>A parede do aro "desenrolada": as faixas verticais são os pescoços dos rasgos e os círculos são os furos radiais.</figcaption>
+        </figure>
+      </div>
+
+      <h3>1.6 Acabamento</h3>
+      <p style="max-width:78ch;margin:0"><span class="menu">Modify <i>›</i> Fillet</span> de 0.5–1 mm nas arestas do cubo e do disco. Não arredondes as arestas dos rasgos nem dos furos: são elas que prendem o silicone.</p>
+    </section>
+
+    <section id="pneu" aria-labelledby="h2">
+      <h2 id="h2"><span class="n">2</span>Pneu e piso</h2>
+      <p class="lead">O pneu é um corpo com a forma exata do silicone. Serve para três coisas: ver o resultado, saber quantos mL tens de preparar e, mais tarde, abrir a cavidade do molde.</p>
+
+      <div class="grid2">
+        <div>
+          <h3>2.1 Forma exterior: plano ou de mota</h3>
+          <p style="margin:0 0 8px"><b>Plano (cilindro):</b></p>
+          <ol class="steps">
+            <li>Sketch no XY: círculos <code>pneuD</code> e <code>janteD - 2*(rasgoProf + bulbo/2 + 0.5 mm)</code>. O segundo fica dentro do aro, mais fundo que os rasgos.</li>
+            <li><kbd>E</kbd> Symmetric, <code>largura</code>, <b>New Body</b>, nome <b>Pneu</b>.</li>
+          </ol>
+          <p style="margin:14px 0 8px"><b>Arredondado (estilo mota):</b> maior no meio e mais pequeno nas bordas.</p>
+          <ol class="steps">
+            <li>Sketch no plano <b>XZ</b> (vertical, passa pelo eixo). Desenha só meio corte, do lado direito do eixo.</li>
+            <li><span class="menu">3-Point Arc</span> de <code>(pneuD/2 − queda, −largura/2)</code>, passando por <code>(pneuD/2, 0)</code>, até <code>(pneuD/2 − queda, largura/2)</code>.</li>
+            <li>Fecha com linhas até ao raio interior do passo anterior.</li>
+            <li><span class="menu">Create <i>›</i> Revolve</span> à volta do eixo Z, <b>New Body</b>, nome <b>Pneu</b>.</li>
+          </ol>
+        </div>
+        <figure>
+          <div class="svgbox">
+          <svg viewBox="0 0 300 220" role="img" aria-label="Meio corte do pneu de mota: arco do perfil com o raio máximo no meio e queda nas bordas">
+            <!-- 1 mm = 7px; eixo Z vertical em x=20; z=0 em y=110 -->
+            <line x1="20" y1="10" x2="20" y2="210" class="s-axis"/>
+            <text x="26" y="20" class="ta">eixo Z</text>
+            <path d="M188 47 V173" class="s-dash"/>
+            <path class="f-sil" d="M146 47 H223 Q265 110 223 173 H146 Z"/>
+            <path class="f-rim" d="M90 47 H146 V173 H90 Z"/>
+            <!-- cotas -->
+            <path d="M244 110 H262 M223 47 V35 M244 110 V100" class="hl"/>
+            <path d="M20 110 H244" class="hl" style="stroke-dasharray:2 3"/>
+            <text x="200" y="104" text-anchor="end" class="ta">pneuD/2</text>
+            <path d="M223 40 H244 M244 36 V44" class="hl"/>
+            <text x="248" y="44" class="ta">queda</text>
+            <path d="M272 47 V173 M266 47 H278 M266 173 H278" class="hl"/>
+            <text x="268" y="196" text-anchor="middle" class="ta">largura</text>
+            <text x="118" y="196" text-anchor="middle" class="tm">jante</text>
+            <text x="190" y="196" text-anchor="middle" class="tm">silicone</text>
+          </svg>
+          </div>
+          <figcaption>Meio corte para o Revolve do pneu de mota. Com 3 mm de queda numa roda de 18 mm, as bordas ficam com Ø58 e o meio com Ø64.</figcaption>
+        </figure>
+      </div>
+
+      <h3>2.2 Ranhuras do piso</h3>
+      <p style="max-width:78ch;margin:0 0 6px">Este método funciona para qualquer perfil, plano ou de mota, e mantém a profundidade constante:</p>
+      <ol class="steps">
+        <li><b>Núcleo:</b> repete o passo 2.1 com o raio exterior encolhido <code>sulcoProf</code>. No de mota, usa <kbd>O</kbd> Offset do arco para dentro. Faz <b>New Body</b> e chama-lhe <b>Núcleo</b>.</li>
+        <li><b>Faixa:</b> <span class="menu">Construct <i>›</i> Tangent Plane</span> na face exterior do Pneu. Sketch com <kbd>R</kbd> um retângulo de largura <code>sulcoW</code>, mais comprido que a largura da roda. Roda-o para os padrões inclinados (ver abaixo).</li>
+        <li><kbd>E</kbd> desse retângulo para dentro, 10 mm, <b>New Body</b>, nome <b>Faixa</b>.</li>
+        <li><span class="menu">Modify <i>›</i> Combine</span>: Target <b>Faixa</b>, Tool <b>Núcleo</b>, <b>Cut</b>, com <b>Keep Tools</b>. Fica só a parte da faixa com a profundidade da ranhura.</li>
+        <li><b>Circular Pattern</b>, Type <b>Bodies</b>, da Faixa: Quantity <code>sulcoN</code>.</li>
+        <li><b>Combine</b>: Target <b>Pneu</b>, Tool = todas as faixas, <b>Cut</b>. Esconde ou apaga o Núcleo.</li>
+      </ol>
+      <div class="treads">
+        <figure>
+          <svg viewBox="0 0 150 80" role="img" aria-label="Piso com ranhuras axiais"><rect x="5" y="10" width="140" height="60" class="f-tread"/><g class="f-groove"><rect x="17" y="10" width="7" height="60"/><rect x="47" y="10" width="7" height="60"/><rect x="77" y="10" width="7" height="60"/><rect x="107" y="10" width="7" height="60"/><rect x="137" y="10" width="7" height="60"/></g></svg>
+          <figcaption><b>Axiais.</b> Retângulo direito. Muito boa tração para a frente. É o único padrão que sai do anel inteiro.</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 150 80" role="img" aria-label="Piso com ranhuras diagonais"><rect x="5" y="10" width="140" height="60" class="f-tread"/><g class="f-groove"><path d="M10 70 L27 10 H35 L18 70 Z"/><path d="M40 70 L57 10 H65 L48 70 Z"/><path d="M70 70 L87 10 H95 L78 70 Z"/><path d="M100 70 L117 10 H125 L108 70 Z"/><path d="M130 70 L145 17 V45 L138 70 Z"/></g></svg>
+          <figcaption><b>Diagonais.</b> Retângulo rodado 20–35° no sketch. Também ajuda nas curvas.</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 150 80" role="img" aria-label="Piso com ranhuras em V"><rect x="5" y="10" width="140" height="60" class="f-tread"/><g class="f-groove"><path d="M20 10 L36 40 L20 70 H28 L44 40 L28 10 Z"/><path d="M55 10 L71 40 L55 70 H63 L79 40 L63 10 Z"/><path d="M90 10 L106 40 L90 70 H98 L114 40 L98 10 Z"/><path d="M125 10 L141 40 L125 70 H133 L145 48 V32 L133 10 Z"/></g></svg>
+          <figcaption><b>Em V (chevron).</b> Duas meias faixas que se encontram no meio. O bico deve apontar para o sentido de marcha.</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 150 80" role="img" aria-label="Piso com ranhuras circunferenciais"><rect x="5" y="10" width="140" height="60" class="f-tread"/><g class="f-groove"><rect x="5" y="27" width="140" height="6"/><rect x="5" y="47" width="140" height="6"/></g></svg>
+          <figcaption><b>Circunferenciais.</b> Mais fácil: no sketch do 2.1 desenha um retângulo no bordo e faz <b>Revolve → Cut</b>.</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 150 80" role="img" aria-label="Piso em blocos"><rect x="5" y="10" width="140" height="60" class="f-tread"/><g class="f-groove"><rect x="17" y="10" width="7" height="60"/><rect x="47" y="10" width="7" height="60"/><rect x="77" y="10" width="7" height="60"/><rect x="107" y="10" width="7" height="60"/><rect x="137" y="10" width="7" height="60"/><rect x="5" y="37" width="140" height="6"/></g></svg>
+          <figcaption><b>Blocos.</b> Axiais + uma circunferencial. Muito boa tração em todas as direções.</figcaption>
+        </figure>
+      </div>
+
+      <h3>2.3 Encaixar o pneu na jante e ver o volume</h3>
+      <ol class="steps">
+        <li><span class="menu">Modify <i>›</i> Combine</span>: Target <b>Pneu</b>, Tool <b>Jante</b>, <b>Cut</b>, com <b>Keep Tools</b>. O pneu fica com os "dedos" que entram nos rasgos e nos furos.</li>
+        <li>Botão direito no Pneu, <b>Properties</b>. O <b>Volume</b> em cm³ é igual aos mL de silicone. Prepara mais ~20% (a roda do Beetle leva cerca de 25 mL).</li>
+      </ol>
+    </section>
+
+    <section id="molde" aria-labelledby="h3">
+      <h2 id="h3"><span class="n">3</span>Molde</h2>
+      <p class="lead">O truque é fazer o anel como um bloco e subtrair-lhe o Pneu. Assim a cavidade sai com o perfil de mota e as ranhuras do piso sem modelares nada duas vezes.</p>
+
+      <h3>3.1 Anel exterior</h3>
+      <ol class="steps">
+        <li>Sketch no XY: círculos <code>pneuD + 2*parede</code> e <code>pneuD - 2*queda</code>. Este último é o Ø nas bordas; num pneu plano, <code>queda</code> = 0.</li>
+        <li><kbd>E</kbd> Symmetric, <code>largura + 2*ressalto</code>, <b>New Body</b>, nome <b>Anel</b>.</li>
+        <li>Se o piso tem ranhuras: novo sketch com círculos <code>pneuD - 2*queda</code> e <code>pneuD - 2*queda - 2*sulcoProf</code>. <kbd>E</kbd> Symmetric, <code>largura</code>, <b>Join</b> ao Anel. Isto dá material para as nervuras que formam as ranhuras.</li>
+        <li><b>Combine</b>: Target <b>Anel</b>, Tool <b>Pneu</b>, <b>Cut</b>, com <b>Keep Tools</b>. A cavidade fica com a forma exata do pneu.</li>
+      </ol>
+
+      <h3>3.2 Base com ressalto e pino</h3>
+      <ol class="steps">
+        <li><span class="menu">Construct <i>›</i> Offset Plane</span> a partir do XY, distância <code>-(largura/2 + ressalto)</code>. É a face de baixo do anel.</li>
+        <li>Sketch nesse plano: círculo <code>pneuD + 2*parede</code>. <kbd>E</kbd> para baixo <code>baseT</code>, <b>New Body</b>, nome <b>Base</b>.</li>
+        <li>No mesmo plano, círculo <code>pneuD - 2*queda - 2*folga</code>. <kbd>E</kbd> para cima <code>ressalto</code>, <b>Join</b>. Este ressalto entra no anel, fecha o fundo da cavidade e centra tudo.</li>
+        <li>Na face de cima do ressalto: <kbd>P</kbd> Project do perfil em D do furo da jante e <kbd>O</kbd> Offset <code>-folga</code> para dentro. <kbd>E</kbd> até à face de cima da futura tampa, <b>Join</b> só à Base.</li>
+      </ol>
+
+      <h3>3.3 Tampa</h3>
+      <ol class="steps">
+        <li><span class="menu">Create <i>›</i> Mirror</span>, Type <b>Bodies</b>, a Base antes de teres o pino (ou apaga o pino da cópia), no plano XY. Nome: <b>Tampa</b>.</li>
+        <li>Furo do pino na Tampa: círculo um pouco maior que o pino, <kbd>E</kbd> Cut só na Tampa.</li>
+        <li><b>Vazamento:</b> ponto a raio <code>(janteD + pneuD)/4</code>. <span class="menu">Create <i>›</i> Hole</span>, Ø5 (ou menos num pneu de mota, onde o espaço nas bordas é menor), All, tipo <b>Countersink</b>, que faz o funil. Circular Pattern ×2.</li>
+        <li><b>Respiros:</b> Ø1.5 ×4 entre os furos de vazamento e mais um por cima de cada rasgo, a raio <code>janteD/2 - rasgoProf</code>, para não ficar ar preso no fundo redondo.</li>
+      </ol>
+
+      <h3>3.4 Parafusos e divisão do anel</h3>
+      <ol class="steps">
+        <li>Ponto a raio <code>pneuD/2 + parede/2</code> na Tampa. <b>Hole</b> Ø3.4 (M3), All. Em <i>Objects to Cut</i> escolhe <b>Tampa, Anel e Base</b>. Circular Pattern ×4, rodado 45°.</li>
+        <li><span class="menu">Modify <i>›</i> Split Body</span>: Anel com o plano <b>XZ</b>. Fica em 2 metades. É obrigatório com o perfil de mota ou com ranhuras que não sejam axiais, senão o pneu não sai.</li>
+      </ol>
+    </section>
+
+    <section id="exportar" aria-labelledby="h4">
+      <h2 id="h4"><span class="n">4</span>Verificar e exportar</h2>
+      <ol class="steps">
+        <li><span class="menu">Inspect <i>›</i> Interference</span> com Jante, Base, Anel e Tampa: não pode haver volume de interferência, só contacto.</li>
+        <li><span class="menu">Inspect <i>›</i> Section Analysis</span> no plano XZ. Tens de ver o mesmo que no desenho do topo desta página.</li>
+        <li>Botão direito em cada corpo a imprimir (Jante, Base, Anel ×2, Tampa) e <b>Save As Mesh</b> (3MF ou STL). O Pneu não se imprime.</li>
+      </ol>
+      <p class="note">Imprime a Tampa virada ao contrário, com o ressalto para cima. A Base imprime-se como está, com o pino na vertical: usa 3–4 perímetros para o pino não partir ao desmoldar.</p>
+    </section>
+
+    <section id="truques" aria-labelledby="h5">
+      <h2 id="h5">Truques</h2>
+      <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+        <li>Se algo der erro depois de mudares um parâmetro, procura na Timeline a operação a vermelho ou amarelo e edita só essa.</li>
+        <li>Nos Circular Pattern com muitos elementos, escolhe <b>Compute Option → Identical</b>. É bem mais rápido.</li>
+        <li>Desmoldante (vaselina ou spray) no molde, nunca na jante: o silicone tem de agarrar a ela.</li>
+        <li>Silicone de platina pode não curar em contacto com algumas resinas. Com PLA e PETG não costuma haver problema, mas testa primeiro numa peça pequena.</li>
+        <li>O add-in <b>Roda + Molde (Robô)</b> faz exatamente estes passos em código. Fazer à mão uma vez ajuda a perceber cada folga.</li>
+      </ul>
+    </section>
+  </main>
+</div>
