@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .tire { fill: #e8742c; }
+    .rim { fill: #2f6db3; }
+    .cut { fill: #ffffff; }
+    @media (prefers-color-scheme: dark) { .cut { fill: #11161c; } .tire { fill: #f08a4f; } .rim { fill: #4f8fd8; } }
+  </style>
+  <!-- pneu (silicone) -->
+  <circle cx="32" cy="32" r="31" class="tire"/>
+  <!-- jante -->
+  <circle cx="32" cy="32" r="21" class="rim"/>
+  <!-- rasgos em fechadura: pescoço + fundo redondo, a abrir para o pneu -->
+  <g class="tire">
+    <g id="k"><rect x="29.6" y="10" width="4.8" height="7"/><circle cx="32" cy="18" r="3.6"/></g>
+    <use href="#k" transform="rotate(72 32 32)"/>
+    <use href="#k" transform="rotate(144 32 32)"/>
+    <use href="#k" transform="rotate(216 32 32)"/>
+    <use href="#k" transform="rotate(288 32 32)"/>
+  </g>
+  <!-- furo do eixo em D -->
+  <path d="M36.5 28.03 A6 6 0 1 0 36.5 35.97 Z" class="cut"/>
+</svg>
