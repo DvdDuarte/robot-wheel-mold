@@ -50,6 +50,11 @@ function GEOM(J) {
     d.Rm = d.Rt + p.wall;
     d.webOut = d.Rr - p.rimT; d.lightR = (d.hubR + d.webOut) / 2;
     d.pourR = d.Rr + d.free / 2;
+    // furos da tampa: Ø escolhido à mão ou pela medida (M3 = Ø3 mm, …); nunca é limitado em silêncio
+    const metric = s => { const m = /^M(\d+(?:\.\d+)?)$/.exec(s || ''); return m ? parseFloat(m[1]) : null; };
+    d.pourD = metric(p.pourSize) || p.pourD;
+    d.ventD = metric(p.ventSize) || p.ventD;
+    d.holeMax = d.free - .4;                     // espaço de silicone por baixo da tampa, com 0.2 mm de margem de cada lado
     d.keyReach = p.keyN > 0 ? p.keyDepth + p.keyBulb / 2 : 0;
     d.radDp = p.radN > 0 ? p.radDp : 0;
     d.reach = Math.max(d.keyReach, d.radDp);
@@ -144,7 +149,7 @@ function GEOM(J) {
     const down = v => Math.floor(v * 2) / 2, up = v => Math.ceil(v * 2) / 2;     // arredonda a 0.5 mm
     const LBL = {tireD: 'Ø do pneu', width: 'largura', rimD: 'Ø da jante', rimT: 'espessura do aro', webT: 'espessura do disco',
       hubD: 'Ø do cubo', hubW: 'largura do cubo', boreS: 'Ø do eixo', wall: 'parede do anel', baseT: 'base', lidT: 'tampa',
-      lipH: 'ressalto', pourD: 'furo de vazamento'};
+      lipH: 'ressalto'};
     for (const k of Object.keys(LBL)) if (!(p[k] > 0)) E(`"${LBL[k]}" tem de ser maior que zero.`, [k]);
     if (e.length) return e;
 
@@ -246,7 +251,24 @@ function GEOM(J) {
         ['rimD', 'tireD', 'crownDrop', 'treadDp', 'edgeChamfer'].filter(k => k !== 'crownDrop' || d.moto).filter(k => k !== 'treadDp' || d.tread),
         'Basta uma destas: ' + opts.join(' · ') + '.');
     }
-    if (p.ventN > 0 && p.ventD <= 0) E('Ø dos respiros tem de ser > 0.', ['ventD']);
+    // furos de vazamento e respiros (só se o resto do pneu deixar espaço; senão o erro acima já explica)
+    if (d.free >= 1.9 - 1e-6) {
+      const pdF = p.pourSize && p.pourSize !== 'Manual (mm)' ? ['pourSize'] : ['pourD', 'pourSize'];
+      const vdF = p.ventSize && p.ventSize !== 'Manual (mm)' ? ['ventSize'] : ['ventD', 'ventSize'];
+      const roomTxt = `o silicone por baixo da tampa tem ${f1(d.free)} mm de largura (do Ø${f1(2 * d.Rr)} da jante ao Ø${f1(2 * (d.Re - p.edgeChamfer))} do pneu)`;
+      if (!(d.pourD >= 1.5)) E('O furo de vazamento tem de ter pelo menos 1.5 mm.', pdF);
+      else if (d.pourD > d.holeMax + 1e-6) E(`Furo de vazamento de Ø${f1(d.pourD)} mm não cabe: ${roomTxt}. Mais largo, abria por cima da jante e o silicone espalhava-se pela face dela.`,
+        pdF.concat(['rimD', 'tireD']), `Ø do vazamento ≤ ${f1(down(d.holeMax))} mm${d.holeMax >= 3 ? ` (ou medida M${Math.floor(d.holeMax)})` : ''}, ou mais silicone (Ø da jante menor).`);
+      if (p.ventN > 0) {
+        if (!(d.ventD >= .8)) E('Os respiros têm de ter pelo menos 0.8 mm.', vdF);
+        else if (d.ventD > d.holeMax + 1e-6) E(`Respiros de Ø${f1(d.ventD)} mm não cabem: ${roomTxt}.`, vdF, `Ø dos respiros ≤ ${f1(down(d.holeMax))} mm.`);
+      }
+      // furos à mesma distância do eixo: não se podem tocar (vazamentos e respiros alternados)
+      const circ = 2 * Math.PI * d.pourR, total = p.pourN + p.ventN;
+      const need = p.pourN * (d.pourD * 2) + p.ventN * d.ventD + total * 1.0;      // o funil do vazamento tem o dobro do Ø
+      if (d.pourD <= d.holeMax && need > circ) E(`Furos a mais na tampa: ${p.pourN} de vazamento (funil Ø${f1(d.pourD * 2)}) e ${p.ventN} respiros não cabem à volta (perímetro ${f1(circ)} mm).`,
+        ['pourN', 'ventN', 'pourD', 'pourSize'], `Reduz o n.º de furos ou o Ø. Por exemplo, ${Math.max(1, Math.floor((circ - p.ventN * (d.ventD + 1)) / (d.pourD * 2 + 1)))} de vazamento.`);
+    }
     return e;
   }
   function check(p) { return checkDetailed(p).map(x => x.hint ? x.message + ' ' + x.hint : x.message); }
@@ -407,9 +429,9 @@ function GEOM(J) {
       : [[rh, W], [Re - clr, W], [Re - clr, W + lip], [Rm, W + lip], [Rm, zL1], [rh, zL1]]);
     const lc = [];
     for (const [x, y] of bolts) lc.push(cyl(boltR, W + lip - .1, zL1 + .1, x, y));
-    const pd = Math.min(p.pourD, d.free - .4), pr2 = pd / 2, fdep = Math.min(.7 * p.lidT, pr2 * 1.5), rp = d.pourR;
+    const pd = d.pourD, pr2 = pd / 2, fdep = Math.min(.7 * p.lidT, pr2 * 1.5), rp = d.pourR;
     for (let i = 0; i < p.pourN; i++) { const a = 2 * Math.PI * i / p.pourN, x = rp * Math.cos(a), y = rp * Math.sin(a); lc.push(cyl(pr2, W - .1, zL1 + .1, x, y)); lc.push(cone(pr2, zL1 - fdep, pr2 * 2, zL1 + .01, x, y)); }
-    const vr = Math.min(p.ventD, d.free - .4) / 2;
+    const vr = d.ventD / 2;
     if (p.ventN > 0) for (let j = 0; j < p.ventN; j++) { const a = 2 * Math.PI * (j + .5) / p.ventN; lc.push(cyl(vr, W - .1, zL1 + .1, rp * Math.cos(a), rp * Math.sin(a))); }
     if (p.keyVents && p.keyN > 0) { const rb = Rr - p.keyDepth, kv = Math.min(vr, p.keyBulb / 2 * .8); for (let i = 0; i < p.keyN; i++) { const a = keyAngle(p, i); lc.push(cyl(kv, W - .1, zL1 + .1, rb * Math.cos(a), rb * Math.sin(a))); } }
     if (lc.length) lid = bo.subtract(lid, U(lc));
@@ -483,7 +505,7 @@ const TABS = [
   ['Molde', [
     ['Paredes e encaixes', [L('wall', 'Parede do anel', 10), L('baseT', 'Espessura da base', 4), L('lidT', 'Espessura da tampa', 4), L('lipH', 'Ressalto de centragem', 3), L('clr', 'Folga de encaixe', .2, '', .05), B('split', 'Anel em 2 metades', true)]],
     ['Parafusos', [S('boltSize', 'Medida', ['M2.5', 'M3', 'M4', 'M5', 'M6'], 'M3'), B('boltAuto', 'N.º automático', true), I('boltN', 'N.º de parafusos', 4, 0, 16), B('nutTrap', 'Porca embutida na base', false)]],
-    ['Vazamento', [I('pourN', 'Furos de vazamento', 2, 1, 12), L('pourD', 'Ø do vazamento', 5), I('ventN', 'Respiros', 4, 0, 24), L('ventD', 'Ø dos respiros', 1.5), B('keyVents', 'Respiro sobre cada rasgo', true)]],
+    ['Vazamento', [I('pourN', 'N.º de furos de vazamento', 2, 1, 12), S('pourSize', 'Medida do vazamento', ['Manual (mm)', 'M3', 'M4', 'M5', 'M6'], 'Manual (mm)', 'M3 = furo de Ø3 mm, M4 = Ø4 mm, … Útil para tapar o furo com um parafuso depois de vazar.'), L('pourD', 'Ø do vazamento', 5, 'Tem de caber no espaço do silicone por baixo da tampa; se não couber, aparece um erro com o máximo.'), I('ventN', 'N.º de respiros', 4, 0, 24), S('ventSize', 'Medida dos respiros', ['Manual (mm)', 'M2', 'M2.5', 'M3'], 'Manual (mm)'), L('ventD', 'Ø dos respiros', 1.5), B('keyVents', 'Respiro sobre cada rasgo', true)]],
     ['Material', [S('moldMat', 'Material do molde', PRINT_MATS, 'PLA')]],
   ]],
 ];
@@ -549,6 +571,7 @@ function summary(params, parts) {
            filamentG: r1(moldV && moldV * MOLD_DENS[p.moldMat] * .45)},
     bolts: bp.n > 0 && bp.length ? {count: bp.n, size: bp.size, lengthMm: bp.length, nuts: bp.nuts, washers: bp.washers, nutTrap: !!p.nutTrap} : null,
     staggerDeg: p.radStagger && p.radRows > 1 && p.radN > 0 ? r1(2 * CALC.staggerDelta(p) * 180 / Math.PI) : null,
+    lidHoles: {pourCount: p.pourN, pourDiameterMm: r1(d.pourD), ventCount: p.ventN, ventDiameterMm: r1(d.ventD), maxDiameterMm: r1(Math.max(0, d.holeMax))},
   };
   const bom = [];
   bom.push(`Jante em ${p.rimMat}${out.rim.machined ? ' (maquinada)' : ' (impressa)'}`);

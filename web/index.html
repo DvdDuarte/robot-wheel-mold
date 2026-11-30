@@ -338,7 +338,9 @@ function updateVisibility() {
   show(['keyNeck', 'keyBulb', 'keyDepth', 'keyVents'], P.keyN > 0);
   show(['radRows', 'radD', 'radDp', 'radStagger'], P.radN > 0);
   show(['boltN'], !P.boltAuto);
-  show(['ventD'], P.ventN > 0);
+  show(['pourD'], !P.pourSize || P.pourSize === 'Manual (mm)');
+  show(['ventSize'], P.ventN > 0);
+  show(['ventD'], P.ventN > 0 && (!P.ventSize || P.ventSize === 'Manual (mm)'));
 }
 function setParam(id, v) {
   P[id] = v;
@@ -557,6 +559,8 @@ function renderSummary(errs, parts) {
     ['Roda completa', s.wheelMassG ? `~${fmt(s.wheelMassG, 0)} g` : '…'],
     ['Molde', `Ø${fmt(s.mold.diameterMm, 0)} × ${fmt(s.mold.heightMm, 0)} mm`],
     ['Filamento do molde', s.mold.filamentG ? `~${fmt(s.mold.filamentG, 0)} g de ${s.mold.material}` : '…'],
+    ['Furos na tampa', `${s.lidHoles.pourCount} × Ø${fmt(s.lidHoles.pourDiameterMm)} vazamento` + (s.lidHoles.ventCount ? ` · ${s.lidHoles.ventCount} × Ø${fmt(s.lidHoles.ventDiameterMm)} respiros` : '')],
+    ['Ø máximo dos furos', `${fmt(s.lidHoles.maxDiameterMm)} mm`],
   ];
   if (s.staggerDeg != null) rows.push(['Filas', s.staggerDeg > 0 ? `desencontradas ${fmt(s.staggerDeg, 0)}°` : 'sem espaço p/ desencontrar']);
   for (const [k, v] of rows) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; kv.append(dt, dd); }
@@ -658,7 +662,8 @@ const CLASSES = {
 };
 const WDEF = {step: 0, cls: 'beetle', shaft: 'D (com plano)', shaftD: 4, shaftFlat: 3.5, shaftAF: 5, fix: 'press',
   fN: 4, fD: 3.2, fC: 16, tireD: 64, width: 18, thick: 'media', profile: 'Plano', tread: 'Liso',
-  made: 'print', rimMat: 'PETG', rimStyle: 'Disco com furos de alívio', bolt: 'M3', nutTrap: false, moldMat: 'PLA'};
+  made: 'print', rimMat: 'PETG', rimStyle: 'Disco com furos de alívio', bolt: 'M3', nutTrap: false, moldMat: 'PLA',
+  pourN: 2, pourSize: 'auto', ventN: 4};
 let W = Object.assign({}, WDEF);
 try { const s = JSON.parse(localStorage.getItem(WKEY) || 'null'); if (s) W = Object.assign({}, WDEF, s); } catch (e) {}
 const saveW = () => { if (EMBEDDED) return; try { localStorage.setItem(WKEY, JSON.stringify(W)); } catch (e) {} };
@@ -746,7 +751,12 @@ function deriveFromWizard(w) {
     if (!bp.length || p.baseT >= bp.baseNeed) break;
     p.baseT = up05(bp.baseNeed);
   }
-  p.pourD = 5; p.pourN = 2; p.ventN = 4; p.ventD = 1.5; p.keyVents = true;
+  // furos da tampa: 'auto' = o maior Ø que cabe no silicone (até 5 mm); ou a medida escolhida (M3, M4, …)
+  const holeMax = CALC.derived(p).holeMax;
+  p.pourN = w.pourN || 2; p.ventN = w.ventN != null ? w.ventN : 4; p.keyVents = true;
+  if (!w.pourSize || w.pourSize === 'auto') { p.pourSize = 'Manual (mm)'; p.pourD = Math.max(1.5, Math.min(5, Math.floor(holeMax * 2) / 2)); }
+  else { p.pourSize = w.pourSize; p.pourD = 5; }
+  p.ventSize = 'Manual (mm)'; p.ventD = Math.max(.8, Math.min(1.5, Math.floor(holeMax * 10) / 10));
   return p;
 }
 
@@ -850,6 +860,12 @@ const STEPS = [
     <div class="cards">${['M3', 'M4', 'M5'].map(b => card('bolt', b, b, b === 'M3' ? 'recomendado até ~65 mm' : b === 'M4' ? 'rodas grandes' : 'molde muito grande')).join('')}</div>
     <label class="wfield"><span>Porca embutida na base</span><span><input type="checkbox" data-key="nutTrap"${W.nutTrap ? ' checked' : ''}></span></label>
     <label class="wfield"><span>Material do molde</span><select data-key="moldMat">${X.PRINT_MATS.map(m => `<option${m === W.moldMat ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+    <h3>Furos de vazamento na tampa</h3>
+    ${num('pourN', 'N.º de furos de vazamento', 1, '', 1)}
+    <label class="wfield"><span>Tamanho do furo</span><select data-key="pourSize">${[['auto', 'Automático (o maior que cabe)'], ['M3', 'M3 (Ø3)'], ['M4', 'M4 (Ø4)'], ['M5', 'M5 (Ø5)'], ['M6', 'M6 (Ø6)']].map(([v, t]) => `<option value="${v}"${v === W.pourSize ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    ${num('ventN', 'N.º de respiros', 1, '', 0)}
+    <div class="calc" id="wCalcHoles"></div>
+    <details class="tip"><summary>Para que servem</summary><p>Vazas o silicone devagar por um furo de vazamento (tem um funil por cima) até ele sair pelos outros furos e pelos respiros: é sinal de que o molde encheu sem ar preso. Escolher uma medida (M3, M4…) dá jeito se quiseres tapar o furo com um parafuso depois de vazar.</p></details>
     <div class="tip">Imprime o molde em PLA, com 3 paredes e 20% de enchimento. Põe desmoldante (vaselina ou spray) no molde, nunca na jante.</div>`},
   {name: 'Revisão', render: () => `
     <div class="kicker">Passo 7 de 7</div><h2>Revisão e ficheiros</h2>
@@ -885,6 +901,11 @@ function updateWizardInfo() {
   if (c) {
     const t = Math.min(THICK[W.thick] || 7, Math.max(3, W.tireD * .2));
     c.textContent = `Jante: Ø${r05(W.tireD - 2 * t)} mm · silicone: ${t} mm à volta`;
+  }
+  const h = $('wCalcHoles');
+  if (h) {
+    const d = CALC.derived(P);
+    h.textContent = `Cabe até Ø${Math.max(0, d.holeMax).toFixed(1)} mm · ficam ${P.pourN} × Ø${d.pourD} de vazamento e ${P.ventN} × Ø${d.ventD} de respiros`;
   }
   const rv = $('wReview');
   if (rv) renderReview(rv);
@@ -931,7 +952,11 @@ $('wBody').addEventListener('input', ev => {
   const el = ev.target, k = el.dataset && el.dataset.key; if (!k) return;
   if (el.type === 'checkbox') W[k] = el.checked;
   else if (el.tagName === 'SELECT') W[k] = el.value;
-  else { const v = parseFloat(el.value); if (!isFinite(v) || v <= 0) return; W[k] = v; }
+  else {
+    const v = parseFloat(el.value), min = parseFloat(el.min || '0');
+    if (!isFinite(v) || v < min || (min === 0 && v < 0) || (k !== 'ventN' && v === 0)) return;
+    W[k] = (k === 'pourN' || k === 'ventN' || k === 'fN') ? Math.round(v) : v;
+  }
   updateWizardInfo(); applyWizard();
 });
 $('wSteps').addEventListener('click', ev => { const li = ev.target.closest('li'); if (!li) return; W.step = +li.dataset.i; saveW(); renderWizard(); });
