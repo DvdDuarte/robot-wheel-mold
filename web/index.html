@@ -240,7 +240,7 @@ ul.errs.inline-errs:empty { display: none; }
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="rwm-core.js?v=1.1.0"></script>
+<script src="rwm-core.js?v=1.2.0"></script>
 <script>
 "use strict";
 const RWM = window.RobotWheelMold, X = RWM._internal;
@@ -426,7 +426,7 @@ function applyVisibility() {
   const p = lastP || P, W = p.width, dz = W / 2 + p.lipH + 20, Rm = p.tireD / 2 + p.wall;
   const off = p.stack
     // molde duplo: cada andar sobe mais um pouco; as metades dos anéis abrem para os lados
-    ? {base: [0, 0, -dz], ringA: [0, Rm * .6, 0], ringB: [0, -Rm * .6, 0], mid: [0, 0, dz], rim2: [0, 0, 2 * dz], tire2: [0, 0, 2 * dz],
+    ? {base: [0, 0, -dz], ringA: [0, Rm * .6, 0], ringB: [0, -Rm * .6, 0], mid: [0, 0, dz], rim: [0, 0, 2 * dz], tire: [0, 0, 2 * dz],
        ring2A: [0, Rm * .6, 2 * dz], ring2B: [0, -Rm * .6, 2 * dz], lid: [0, 0, 3 * dz], hwTop: [0, 0, 3 * dz + 30], hwBot: [0, 0, -dz - 8]}
     : {base: [0, 0, -dz], lid: [0, 0, dz], ringA: [0, Rm * .6, 0], ringB: [0, -Rm * .6, 0], hwTop: [0, 0, dz + 30], hwBot: [0, 0, -dz - 8]};
   for (const k in meshes) {
@@ -898,7 +898,7 @@ const STEPS = [
     <label class="wfield"><span>Molde duplo: 2 rodas de cada vez</span><span><input type="checkbox" data-key="stack"${W.stack ? ' checked' : ''}></span></label>
     <div class="calc" id="wCalcBolts"></div>
     ${W.stack ? `<details class="tip" open><summary>Como funciona o molde duplo</summary><p>Empilha base, anel de baixo, separador, anel de cima e tampa, com os mesmos parafusos a atravessar tudo.
-      A roda de baixo enche-se por um funil na lateral do anel de baixo; a de cima pelo funil da tampa. Vazas as duas na mesma sessão e esperas uma só cura.</p></details>` : ''}
+      É simétrico: a roda de baixo vai virada ao contrário e a base tem funis e respiros, como a tampa. Vazas a de cima pela tampa, deixas curar, viras o molde e vazas a de baixo pela base. Todos os furos são direitos e fáceis de limpar.</p></details>` : ''}
     <label class="wfield"><span>Material do molde</span><select data-key="moldMat">${X.PRINT_MATS.map(m => `<option${m === W.moldMat ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
     <h3>Furos de vazamento na tampa</h3>
     ${num('pourN', 'N.º de furos de vazamento', 1, '', 1)}

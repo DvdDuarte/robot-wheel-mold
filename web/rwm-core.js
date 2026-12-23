@@ -8,7 +8,7 @@
  */
 (function (global) {
 "use strict";
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const JSCAD_URL = 'https://cdn.jsdelivr.net/npm/@jscad/modeling@2.12.0/dist/jscad-modeling.min.js';
 
 /* =====================================================================================
@@ -100,25 +100,6 @@ function GEOM(J) {
     const n = boltPlan(p, d).n, out = [];
     for (let i = 0; i < n; i++) out.push(rad(90 / n + 360 * i / n));
     return out;
-  }
-
-  /**
-   * Molde duplo: portas laterais do anel de baixo (vazamento com funil e respiros), por onde enche a roda de baixo.
-   * Ficam a meio caminho entre parafusos (os respiros também nos quartos) e longe do plano de corte das metades.
-   */
-  function sidePorts(p, d) {
-    const two = 2 * Math.PI, ba = boltAngles(p, d), n = ba.length;
-    const okSplit = a => Math.abs(Math.sin(a)) > Math.sin(rad(8));
-    let mids, quarters;
-    if (n) { mids = ba.map(b => b + Math.PI / n); quarters = ba.flatMap(b => [b + Math.PI / (2 * n), b + 3 * Math.PI / (2 * n)]); }
-    else { mids = [...Array(8).keys()].map(i => Math.PI / 2 + two * i / 8); quarters = mids.map(a => a + two / 16); }
-    mids = mids.filter(okSplit); quarters = quarters.filter(okSplit);
-    const pour = [], used = new Set();
-    for (let i = 0; i < Math.min(p.pourN, mids.length); i++) { const k = Math.floor(i * mids.length / p.pourN); used.add(k); pour.push(mids[k]); }
-    const free = mids.filter((_, k) => !used.has(k)).concat(quarters);
-    const vent = [];
-    for (let j = 0; j < Math.min(p.ventN, free.length); j++) vent.push(free[Math.floor(j * free.length / p.ventN)]);
-    return {pour, vent, bolts: ba, slotsPour: mids.length, slotsVent: free.length};
   }
 
   function profileR(p, d, z) {
@@ -351,18 +332,10 @@ function GEOM(J) {
     }
     // ---- molde duplo
     if (p.stack) {
-      const kv = Math.min(d.ventD, p.keyBulb / 2 * .8) / 2;
-      const minMid = Math.max(3, 2 * kv + 2);
-      if (!(p.midT >= minMid)) E(`O separador do molde duplo tem de ter pelo menos ${f1(minMid)} mm.`, ['midT'], `Espessura do separador ≥ ${f1(up(minMid))} mm.`);
+      // o separador é maciço (sem furos): só tem de aguentar e ter espaço para as caixas do cubo das duas rodas
+      if (!(p.midT >= 3)) E('O separador do molde duplo tem de ter pelo menos 3 mm.', ['midT'], 'Espessura do separador ≥ 3 mm.');
       if (d.prot > 0 && d.prot > p.lipH + p.midT / 2 - .5) E(`O cubo sai ${f1(d.prot)} mm de cada lado e as caixas das duas rodas no separador tocavam-se.`,
         ['midT', 'hubW'], `Espessura do separador ≥ ${f1(up(2 * (d.prot + .5 - p.lipH)))} mm.`);
-      const sp = sidePorts(p, d), bp = boltPlan(p, d), bR = bp.hole / 2, rb = (d.Rt + d.Rm) / 2;
-      if (p.pourN > sp.slotsPour) E(`No molde duplo há ${sp.slotsPour} sítios para portas de vazamento no anel de baixo (entre parafusos), e pediste ${p.pourN}.`,
-        ['pourN', 'boltN', 'boltAuto'], `N.º de furos de vazamento ≤ ${sp.slotsPour}, ou mais parafusos.`);
-      const clash = (angs, r) => angs.some(a => sp.bolts.some(b => rb * Math.abs(Math.sin(a - b)) < bR + r + .8));
-      if (clash(sp.pour, d.pourD / 2)) E(`As portas laterais de vazamento (Ø${f1(d.pourD)}) ficam demasiado perto dos parafusos do molde.`,
-        ['pourD', 'pourSize', 'boltN', 'boltAuto'], 'Usa menos parafusos (os espaços entre eles ficam maiores) ou um vazamento mais pequeno.');
-      else if (clash(sp.vent, d.ventD / 2)) E('Os respiros laterais do molde duplo ficam demasiado perto dos parafusos.', ['ventN', 'ventD', 'boltN'], 'Usa menos respiros ou menos parafusos.');
     }
     return e;
   }
@@ -498,31 +471,26 @@ function GEOM(J) {
     const boltR = bp.hole / 2, zB0 = -lip - p.baseT, zL1 = W + lip + p.lidT, prot = d.prot;
     const zTop = zL1 + Z2;                                   // face de cima da tampa (da pilha toda)
     const zMidPin = W + lip + midT / 2;                      // molde duplo: o pino de baixo acaba a meio do separador
-    // segmento cilíndrico (ou cónico, com r1) entre dois pontos, para as portas laterais e os canais de ar
-    function seg(x0, y0, z0, x1, y1, z1, r0, r1) {
-      const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.hypot(dx, dy, dz);
-      let g = r1 == null ? pr.cylinder({radius: r0, height: L, segments: SEGS})
-                         : pr.cylinderElliptic({height: L, startRadius: [r0, r0], endRadius: [r1, r1], segments: SEGS});
-      g = tr.rotateY(Math.PI / 2 - Math.atan2(dz, Math.hypot(dx, dy)), g);
-      g = tr.rotateZ(Math.atan2(dy, dx), g);
-      return tr.translate([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], g);
-    }
+    // molde duplo: a roda de baixo vai virada ao contrário (rodada 180° em torno de x, como quando viras a jante),
+    // e fica outra vez entre z = 0 e z = W; a base passa a ser a "tampa" dela, com vazamentos e respiros
+    const flip = g => tr.translate([0, 0, W], tr.rotateX(Math.PI, g));
+    const boltCyls = (z0, z1) => bolts.map(([x, y]) => cyl(boltR, z0, z1, x, y));
+    const nutPockets = () => bolts.map(([x, y, a]) => tr.translate([x, y, 0], tr.rotateZ(a, pr.cylinder({radius: (bp.nutS / 2 + clr) / Math.cos(rad(30)), height: bp.pocket + .1, center: [0, 0, zB0 - .1 + (bp.pocket + .1) / 2], segments: 6}))));
 
     /* ---- base */
     const ax = .01;
-    let base = revolve(prot > 0
+    let base = stack ? null : revolve(prot > 0
       ? [[ax, zB0], [Rm, zB0], [Rm, -lip], [Re - clr, -lip], [Re - clr, 0], [hubR + clr, 0], [hubR + clr, -prot], [ax, -prot]]
       : [[ax, zB0], [Rm, zB0], [Rm, -lip], [Re - clr, -lip], [Re - clr, 0], [ax, 0]]);
-    base = bo.union(base, prism(p.boreType, p.boreS, p.flatD, -prot - .01, stack ? zMidPin - .4 : zL1, -clr));
-    const bc = [];
-    for (const [x, y, a] of bolts) {
-      bc.push(cyl(boltR, zB0 - .1, .1, x, y));
-      if (p.nutTrap) bc.push(tr.translate([x, y, 0], tr.rotateZ(a, pr.cylinder({radius: (bp.nutS / 2 + clr) / Math.cos(rad(30)), height: bp.pocket + .1, center: [0, 0, zB0 - .1 + (bp.pocket + .1) / 2], segments: 6}))));
+    if (!stack) {
+      base = bo.union(base, prism(p.boreType, p.boreS, p.flatD, -prot - .01, zL1, -clr));
+      const bc = boltCyls(zB0 - .1, .1).concat(p.nutTrap ? nutPockets() : []);
+      if (bc.length) base = bo.subtract(base, U(bc));
     }
-    if (bc.length) base = bo.subtract(base, U(bc));
 
     /* ---- anel (furos + metades) */
-    if (bolts.length) ring = bo.subtract(ring, U(bolts.map(([x, y]) => cyl(boltR, -lip - .1, W + lip + .1, x, y))));
+    const ring0 = ring;                               // sem furos dos parafusos (para o anel de baixo, virado)
+    if (bolts.length) ring = bo.subtract(ring, U(boltCyls(-lip - .1, W + lip + .1)));
     const splitRing = (g, keyA, keyB, label, z0) => {
       if (!p.split) return [[keyA, label, g]];
       const big = Rm + 2, h = W + 2 * lip + 2, zc = z0 + W / 2;
@@ -532,27 +500,14 @@ function GEOM(J) {
     let rings, mid = null, ring2 = null;
     if (!stack) rings = splitRing(ring, 'ringA', 'ringB', 'Anel', 0);
     else {
-      // anel de cima: igual, subido; anel de baixo: com portas laterais de vazamento (com funil) e respiros
+      // anel de cima: igual, subido; anel de baixo: o mesmo anel virado (a roda de baixo está virada), com os furos
+      // dos parafusos feitos depois de virar, para ficarem alinhados com os outros
       ring2 = tr.translate([0, 0, Z2], ring);
-      const sp = sidePorts(p, d), pc = [];
-      const port = (a, dia, funnel) => {
-        const zin = W - dia / 2 - .3, rin = outerR(p, d, Math.max(0, zin)) - .6, rout = Rm + 1;
-        const zout = Math.min(W + lip - dia / 2 - .6, zin + (rout - rin) * Math.tan(rad(20)));
-        const c = Math.cos(a), s = Math.sin(a);
-        pc.push(seg(rin * c, rin * s, zin, rout * c, rout * s, zout, dia / 2));
-        if (funnel) {
-          // funil no lado de fora: cone ao longo da porta, sem passar o topo do anel
-          const fl = Math.min(p.wall * .45, dia * 1.2), k = fl / (rout - rin), rf = Math.min(dia, (W + lip - .4) - zout);
-          const fx0 = rout - fl, fz0 = zout - (zout - zin) * k;
-          pc.push(seg(fx0 * c, fx0 * s, fz0, rout * c, rout * s, zout, dia / 2, Math.max(dia / 2 + .2, rf)));
-        }
-      };
-      for (const a of sp.pour) port(a, d.pourD, true);
-      for (const a of sp.vent) port(a, d.ventD, false);
-      if (pc.length) ring = bo.subtract(ring, U(pc));
-      rings = splitRing(ring, 'ringA', 'ringB', 'Anel inferior', 0).concat(splitRing(ring2, 'ring2A', 'ring2B', 'Anel superior', Z2));
+      let ring1 = flip(ring0);
+      if (bolts.length) ring1 = bo.subtract(ring1, U(boltCyls(-lip - .1, W + lip + .1)));
+      rings = splitRing(ring1, 'ringA', 'ringB', 'Anel inferior', 0).concat(splitRing(ring2, 'ring2A', 'ring2B', 'Anel superior', Z2));
 
-      /* ---- separador: tampa da roda de baixo e base da de cima (ressaltos nas duas faces, pino da roda de cima) */
+      /* ---- separador maciço: base das duas rodas (ressalto e caixa do cubo nas duas faces, pino da roda de cima) */
       const q0 = W, q1 = W + lip, q2 = W + lip + midT, q3 = Z2;
       mid = revolve(prot > 0
         ? [[ax, q0 + prot], [hubR + clr, q0 + prot], [hubR + clr, q0], [Re - clr, q0], [Re - clr, q1], [Rm, q1], [Rm, q2], [Re - clr, q2], [Re - clr, q3], [hubR + clr, q3], [hubR + clr, q3 - prot], [ax, q3 - prot]]
@@ -560,33 +515,36 @@ function GEOM(J) {
       mid = bo.union(mid, prism(p.boreType, p.boreS, p.flatD, zMidPin + .01, zTop, -clr));   // pino da roda de cima
       const mc = [cyl(boreCircR(p) + clr, q0 - .2, zMidPin, 0, 0)];                         // encaixe do pino de baixo
       for (const [x, y] of bolts) mc.push(cyl(boltR, q0 - .2, q3 + .2, x, y));
-      if (p.keyVents && p.keyN > 0) {
-        // ar dos rasgos da roda de baixo: furo para cima até meio do separador e canal radial para fora
-        const rk = Rr - p.keyDepth, kv = Math.min(d.ventD, p.keyBulb / 2 * .8) / 2;
-        for (let i = 0; i < p.keyN; i++) {
-          const a = keyAngle(p, i), c = Math.cos(a), s = Math.sin(a);
-          mc.push(cyl(kv, q0 - .2, zMidPin + kv, rk * c, rk * s));
-          mc.push(seg(rk * c, rk * s, zMidPin, (Rm + 1) * c, (Rm + 1) * s, zMidPin, kv));
-        }
-      }
       mid = bo.subtract(mid, U(mc));
     }
 
-    /* ---- tampa */
+    /* ---- tampa (feita com espessura T; sem os furos dos parafusos, que vão depois) */
     const rh = boreCircR(p) + clr;
-    let lid = revolve(prot > 0
-      ? [[hubR + clr, W], [Re - clr, W], [Re - clr, W + lip], [Rm, W + lip], [Rm, zL1], [rh, zL1], [rh, W + prot], [hubR + clr, W + prot]]
-      : [[rh, W], [Re - clr, W], [Re - clr, W + lip], [Rm, W + lip], [Rm, zL1], [rh, zL1]]);
-    const lc = [];
-    for (const [x, y] of bolts) lc.push(cyl(boltR, W + lip - .1, zL1 + .1, x, y));
-    const pd = d.pourD, pr2 = pd / 2, fdep = Math.min(.7 * p.lidT, pr2 * 1.5), rp = d.pourR;
-    const lh = lidHoles(p, d);                      // ângulos: entre as ranhuras do piso, se as houver
-    for (const a of lh.pour) { const x = rp * Math.cos(a), y = rp * Math.sin(a); lc.push(cyl(pr2, W - .1, zL1 + .1, x, y)); lc.push(cone(pr2, zL1 - fdep, pr2 * 2, zL1 + .01, x, y)); }
-    const vr = d.ventD / 2;
-    for (const a of lh.vent) lc.push(cyl(vr, W - .1, zL1 + .1, rp * Math.cos(a), rp * Math.sin(a)));
-    if (p.keyVents && p.keyN > 0) { const rb = Rr - p.keyDepth, kv = Math.min(vr, p.keyBulb / 2 * .8); for (let i = 0; i < p.keyN; i++) { const a = keyAngle(p, i); lc.push(cyl(kv, W - .1, zL1 + .1, rb * Math.cos(a), rb * Math.sin(a))); } }
-    if (lc.length) lid = bo.subtract(lid, U(lc));
-    if (stack) lid = tr.translate([0, 0, Z2], lid);              // molde duplo: a tampa fecha a roda de cima
+    function makeLid(T) {
+      const z1 = W + lip + T;
+      let g = revolve(prot > 0
+        ? [[hubR + clr, W], [Re - clr, W], [Re - clr, W + lip], [Rm, W + lip], [Rm, z1], [rh, z1], [rh, W + prot], [hubR + clr, W + prot]]
+        : [[rh, W], [Re - clr, W], [Re - clr, W + lip], [Rm, W + lip], [Rm, z1], [rh, z1]]);
+      const lc = [];
+      const pd = d.pourD, pr2 = pd / 2, fdep = Math.min(.7 * T, pr2 * 1.5), rp = d.pourR;
+      const lh = lidHoles(p, d);                      // ângulos: entre as ranhuras do piso, se as houver
+      for (const a of lh.pour) { const x = rp * Math.cos(a), y = rp * Math.sin(a); lc.push(cyl(pr2, W - .1, z1 + .1, x, y)); lc.push(cone(pr2, z1 - fdep, pr2 * 2, z1 + .01, x, y)); }
+      const vr = d.ventD / 2;
+      for (const a of lh.vent) lc.push(cyl(vr, W - .1, z1 + .1, rp * Math.cos(a), rp * Math.sin(a)));
+      if (p.keyVents && p.keyN > 0) { const rb = Rr - p.keyDepth, kv = Math.min(vr, p.keyBulb / 2 * .8); for (let i = 0; i < p.keyN; i++) { const a = keyAngle(p, i); lc.push(cyl(kv, W - .1, z1 + .1, rb * Math.cos(a), rb * Math.sin(a))); } }
+      return lc.length ? bo.subtract(g, U(lc)) : g;
+    }
+    let lid = makeLid(p.lidT);
+    if (bolts.length) lid = bo.subtract(lid, U(boltCyls(W + lip - .1, zL1 + .1)));
+    if (stack) {
+      lid = tr.translate([0, 0, Z2], lid);              // molde duplo: a tampa fecha a roda de cima
+      // base do molde duplo = tampa da roda de baixo, virada: furos de vazamento e respiros por baixo (vira-se o molde para vazar),
+      // o centro fechado e o pino da roda de baixo, que acaba a meio do separador
+      base = flip(makeLid(p.baseT));
+      base = bo.union(base, cyl(rh + .05, zB0, prot > 0 ? -prot : 0, 0, 0, SEGS * 2), prism(p.boreType, p.boreS, p.flatD, zB0 + .01, zMidPin - .4, -clr));
+      const bc = boltCyls(zB0 - .1, .1).concat(p.nutTrap ? nutPockets() : []);
+      if (bc.length) base = bo.subtract(base, U(bc));
+    }
 
     /* ---- fixação (só para ver; sem booleanas) */
     const hwTop = [], hwBot = [];
@@ -601,8 +559,11 @@ function GEOM(J) {
     }
     function revolveAt(x, y, r0, r1, z0, z1) { return tr.translate([x, y, 0], ex.extrudeRotate({segments: SEGS}, pr.polygon({points: [[r0, z0], [r1, z0], [r1, z1], [r0, z1]]}))); }
 
-    const parts = [['rim', 'Jante', rim], ['tire', 'Pneu (silicone)', tire], ['base', 'Base', base], ...rings, ['lid', 'Tampa', lid]];
-    if (stack) parts.push(['mid', 'Separador', mid], ['rim2', 'Jante (de cima)', tr.translate([0, 0, Z2], rim)], ['tire2', 'Pneu (de cima)', tr.translate([0, 0, Z2], tire)]);
+    // no molde duplo, 'rim' e 'tire' são os de cima (na posição de impressão, só subidos); 'rim2'/'tire2' os de baixo, virados
+    const parts = stack
+      ? [['rim', 'Jante', tr.translate([0, 0, Z2], rim)], ['tire', 'Pneu (silicone)', tr.translate([0, 0, Z2], tire)], ['base', 'Base (tampa da roda de baixo)', base], ...rings,
+         ['lid', 'Tampa', lid], ['mid', 'Separador', mid], ['rim2', 'Jante (de baixo, virada)', flip(rim)], ['tire2', 'Pneu (de baixo)', flip(tire)]]
+      : [['rim', 'Jante', rim], ['tire', 'Pneu (silicone)', tire], ['base', 'Base', base], ...rings, ['lid', 'Tampa', lid]];
     const res = parts.map(([key, name, g]) => ({key, name, polys: ge.geom3.toPolygons(g), volume: Math.abs(me.measureVolume(g)) / 1000}));
     for (const [key, list] of [['hwTop', hwTop], ['hwBot', hwBot]]) {
       if (!list.length) continue;
@@ -622,7 +583,7 @@ function GEOM(J) {
     return pos;
   }
 
-  return {BORE, SPOKES, TREAD_AROUND, TREAD_CIRC, TREAD_ANGLED, BOLTS, SET, derived, boltPlan, check, checkDetailed, build, toTriangles, staggerDelta, profileR, lidHoles, sidePorts, boltAngles};
+  return {BORE, SPOKES, TREAD_AROUND, TREAD_CIRC, TREAD_ANGLED, BOLTS, SET, derived, boltPlan, check, checkDetailed, build, toTriangles, staggerDelta, profileR, lidHoles, boltAngles};
 }
 
 /* =====================================================================================
@@ -660,8 +621,8 @@ const TABS = [
     ['Parafusos', [S('boltSize', 'Medida', ['M2.5', 'M3', 'M4', 'M5', 'M6'], 'M3'), B('boltAuto', 'N.º automático', true), I('boltN', 'N.º de parafusos', 4, 0, 16), B('nutTrap', 'Porca embutida na base', false)]],
     ['Vazamento', [I('pourN', 'N.º de furos de vazamento', 2, 1, 12), S('pourSize', 'Medida do vazamento', ['Manual (mm)', 'M3', 'M4', 'M5', 'M6'], 'Manual (mm)', 'M3 = furo de Ø3 mm, M4 = Ø4 mm, … Útil para tapar o furo com um parafuso depois de vazar.'), L('pourD', 'Ø do vazamento', 5, 'Tem de caber no espaço do silicone por baixo da tampa; se não couber, aparece um erro com o máximo.'), I('ventN', 'N.º de respiros', 4, 0, 24), S('ventSize', 'Medida dos respiros', ['Manual (mm)', 'M2', 'M2.5', 'M3'], 'Manual (mm)'), L('ventD', 'Ø dos respiros', 1.5), B('keyVents', 'Respiro sobre cada rasgo', true)]],
     ['Molde duplo', [B('stack', 'Molde duplo: 2 rodas empilhadas', false,
-        'Base, anel, separador, anel e tampa, com os mesmos parafusos a atravessar tudo. A roda de baixo enche-se por portas laterais no anel de baixo; a de cima pela tampa. As duas vazam na mesma sessão.'),
-      L('midT', 'Espessura do separador', 5, 'A placa entre as duas rodas: tampa da de baixo e base da de cima.')]],
+        'Base, anel, separador, anel e tampa, com os mesmos parafusos a atravessar tudo. Simétrico: a roda de cima enche pela tampa; depois de curar, viras o molde e a de baixo enche pela base.'),
+      L('midT', 'Espessura do separador', 5, 'A placa maciça entre as duas rodas: base de ambas.')]],
     ['Material', [S('moldMat', 'Material do molde', PRINT_MATS, 'PLA')]],
   ]],
 ];
@@ -854,10 +815,11 @@ function readme(p, s, withHub) {
     `Roda Ø${p.tireD} × ${p.width} mm, jante Ø${p.rimD} (${p.rimStyle}, ${p.rimMat})`, '',
     'Ficheiros (mm, eixo Z = eixo da roda):',
     '  Jante.stl            - jante' + (s.rim.machined ? ' (para maquinar ou imprimir protótipo)' : '') + (p.stack ? ' - faz 2' : ''),
-    '  Molde_Base.stl       - base com ressalto e pino central',
+    p.stack ? '  Molde_Base.stl       - base: é a "tampa" da roda de baixo (funis de vazamento e respiros por baixo) e tem o pino central'
+            : '  Molde_Base.stl       - base com ressalto e pino central',
     ...(p.stack ? [
-      (p.split ? '  Molde_Anel_inferior_A/B.stl' : '  Molde_Anel_inferior.stl') + ' - anel de baixo, com as portas laterais (funil) e os respiros da roda de baixo',
-      '  Molde_Separador.stl  - tampa da roda de baixo e base da de cima (ressalto nas 2 faces, pino da roda de cima)',
+      (p.split ? '  Molde_Anel_inferior_A/B.stl' : '  Molde_Anel_inferior.stl') + ' - anel de baixo (a roda de baixo vai virada ao contrário)',
+      '  Molde_Separador.stl  - placa maciça entre as rodas (ressalto nas 2 faces, pino da roda de cima)',
       (p.split ? '  Molde_Anel_superior_A/B.stl' : '  Molde_Anel_superior.stl') + ' - anel de cima',
     ] : [p.split ? '  Molde_Anel_A/B.stl   - as duas metades do anel' : '  Molde_Anel.stl       - anel']),
     '  Molde_Tampa.stl      - tampa com funis de vazamento e respiros (imprime virada ao contrário)',
@@ -867,10 +829,12 @@ function readme(p, s, withHub) {
     `Silicone: ${s.siliconeVolumeMl} mL${p.stack ? ` para as 2 rodas (${s.siliconePerWheelMl} mL cada)` : ''} (~${Math.round(s.siliconeMassG)} g). Prepara ~${Math.round(s.siliconePrepareMl)} mL.`,
     s.bolts ? `Parafusos: ${s.bolts.count} x ${s.bolts.size} x ${s.bolts.lengthMm} mm (DIN 912) + ${s.bolts.nuts} porcas + ${s.bolts.washers} anilhas.` : 'Sem parafusos de fecho.',
     '', ...(p.stack ? [
-      'Montagem (molde duplo): base -> jante 1 no pino -> anel de baixo -> separador -> jante 2 no pino do separador',
-      '  -> anel de cima -> tampa -> parafusos. Desmoldante no molde, nunca nas jantes.',
-      'Vazamento: primeiro a roda de baixo, pelo funil lateral do anel de baixo, devagar, até o silicone sair pelos',
-      '  respiros laterais (o ar dos rasgos sai pelos canais do separador). Depois a de cima, pelo funil da tampa.',
+      'Montagem (molde duplo): base -> jante 1 VIRADA AO CONTRÁRIO no pino -> anel de baixo -> separador',
+      '  -> jante 2 no pino do separador -> anel de cima -> tampa -> parafusos. Desmoldante no molde, nunca nas jantes.',
+      'Vazamento (o molde é simétrico: cada roda enche pelo seu lado de fora, com furos direitos e fáceis de limpar):',
+      '  1. Com a tampa para cima, vaza a roda de cima pelo funil da tampa até o silicone sair pelos respiros.',
+      '  2. Deixa curar (ou pelo menos ganhar presa). Vira o molde: a base fica em cima.',
+      '  3. Vaza a roda de baixo pelos funis da base, da mesma maneira.',
     ] : [
       'Montagem: base -> jante no pino -> anel -> tampa -> parafusos. Desmoldante no molde, nunca na jante.',
       'Vaza devagar por um funil até o silicone sair pelos respiros.']), '',
