@@ -16,7 +16,7 @@ Duas formas de usar:
 - **Fixação do pneu à jante:** rasgos em fechadura que atravessam o aro, furos radiais cegos na parede do aro (em filas, alinhadas ou desencontradas), abas laterais, dentes e canal.
 - **Pneu:** perfil plano ou arredondado (estilo mota), chanfro nas bordas e 6 padrões de piso (liso, axial, diagonal, em V, circunferencial, blocos).
 - **Molde:** base com ressalto de centragem e pino com a forma do eixo, anel inteiro ou em 2 metades, tampa com funis de vazamento e respiros (incluindo um por cima de cada rasgo), parafusos de fecho com comprimento comercial calculado e porca opcionalmente embutida.
-- **Molde duplo** (versão web): 2 rodas empilhadas que partilham os parafusos. A pilha é base, anel de baixo, separador, anel de cima e tampa. A roda de baixo enche pelas portas laterais do anel de baixo e a de cima pela tampa, na mesma sessão.
+- **Molde duplo** (versão web): 2 rodas empilhadas que partilham os parafusos. A pilha é base, anel de baixo, separador maciço, anel de cima e tampa. É simétrico: a roda de baixo vai virada e a base tem funis e respiros como a tampa. Vaza-se a de cima pela tampa, deixa-se curar, vira-se o molde e vaza-se a de baixo pela base.
 - **Contas:** volume de silicone, massa da jante e da roda completa, filamento do molde e lista de material (parafusos DIN 912, porcas DIN 934, anilhas DIN 125).
 
 ## Add-in do Fusion
