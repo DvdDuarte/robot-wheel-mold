@@ -8,7 +8,7 @@
  */
 (function (global) {
 "use strict";
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const JSCAD_URL = 'https://cdn.jsdelivr.net/npm/@jscad/modeling@2.12.0/dist/jscad-modeling.min.js';
 
 /* =====================================================================================
